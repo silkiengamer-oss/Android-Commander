@@ -50,3 +50,25 @@ jobs:
           "$tools/d8" --min-api 30 --lib "$platform" --output build/ci/dex build/ci/classes.jar
           test -s build/ci/dex/classes.dex
           "$tools/aapt2" dump badging build/ci/base.apk
+      - name: Package unsigned build for local signing
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="${ANDROID_HOME:?}/build-tools/35.0.0"
+          (cd build/ci/dex; jar uf ../base.apk classes.dex)
+          mkdir -p build/ci/output
+          "$tools/zipalign" -f 4 build/ci/base.apk build/ci/output/Android-Commander-UNSIGNED.apk
+          "$tools/zipalign" -c 4 build/ci/output/Android-Commander-UNSIGNED.apk
+          unzip -t build/ci/output/Android-Commander-UNSIGNED.apk
+          unzip -l build/ci/output/Android-Commander-UNSIGNED.apk classes.dex
+          (cd build/ci/output; sha256sum Android-Commander-UNSIGNED.apk > SHA256SUMS.txt)
+          printf '%s\n' "$GITHUB_SHA" > build/ci/output/SOURCE-COMMIT.txt
+      - name: Store unsigned build artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-Commander-UNSIGNED
+          path: build/ci/output/
+          if-no-files-found: error
+          retention-days: 7
