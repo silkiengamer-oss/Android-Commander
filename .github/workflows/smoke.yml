@@ -1,0 +1,85 @@
+name: Android clean-install smoke test
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/smoke.yml'
+      - 'AndroidManifest.xml'
+      - 'src/**'
+      - 'res/**'
+      - 'assets/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android test SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+      - name: Compile and sign with disposable test identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          tools="$sdk/build-tools/35.0.0"
+          platform="$sdk/platforms/android-35/android.jar"
+          mkdir -p build/smoke/classes build/smoke/dex
+          "$tools/aapt2" compile --dir res -o build/smoke/resources.zip
+          "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A assets -o build/smoke/base.apk build/smoke/resources.zip
+          javac --release 8 -encoding UTF-8 -cp "$platform" -d build/smoke/classes src/app/androidcommander/local/*.java
+          jar cf build/smoke/classes.jar -C build/smoke/classes .
+          "$tools/d8" --min-api 30 --lib "$platform" --output build/smoke/dex build/smoke/classes.jar
+          (cd build/smoke/dex; jar uf ../base.apk classes.dex)
+          "$tools/zipalign" -f 4 build/smoke/base.apk build/smoke/aligned.apk
+          keytool -genkeypair -alias ci-test -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable CI test" -keystore build/smoke/test.p12 -storetype PKCS12 -storepass test-only-android -keypass test-only-android
+          "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/test.apk build/smoke/aligned.apk
+          "$tools/apksigner" verify build/smoke/test.apk
+      - name: Start clean emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          # This is an isolated hosted runner, not a user's device.
+          test -c /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+          fi
+          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name ac-smoke --package "system-images;android-35;google_apis;x86_64"
+          "$sdk/emulator/emulator" -avd ac-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > build/smoke/emulator.log 2>&1 &
+          adb="$sdk/platform-tools/adb"
+          timeout 240 "$adb" wait-for-device
+          for i in $(seq 1 120); do
+            if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
+          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          "$adb" shell input keyevent 82
+      - name: Verify install and initial UI without Termux
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb="${ANDROID_HOME:?}/platform-tools/adb"
+          "$adb" install build/smoke/test.apk
+          "$adb" shell am start -W -n app.androidcommander.local/.MainActivity
+          sleep 3
+          "$adb" shell uiautomator dump /data/local/tmp/ac-smoke.xml
+          "$adb" pull /data/local/tmp/ac-smoke.xml build/smoke/ui.xml
+          grep -q 'Android Commander' build/smoke/ui.xml
+          grep -q 'Termux no instalado' build/smoke/ui.xml
+          echo "Clean install UI and missing-Termux warning verified."
+      - name: Stop emulator
+        if: always()
+        run: '"${ANDROID_HOME}/platform-tools/adb" emu kill || true'
