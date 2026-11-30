@@ -5,15 +5,17 @@ Proyecto independiente y no oficial para Android 11+. Utiliza Termux, ADB inalá
 ## Estado actual
 - Repositorio público: https://github.com/silkiengamer-oss/Android-Commander
 - Código publicado: 0.8.0-beta, licencia MIT.
-- La APK de desarrollo se utiliza para pruebas privadas; aún no es una descarga oficial.
+- Candidato 0.8.0-beta firmado con certificado de distribución, instalado y verificado en REDMAGIC con Android 16. Aún no publicado.
 - La primera Release pública requiere completar las comprobaciones descritas a continuación.
 
 ## Puerta de calidad antes de publicar
 - [ ] Revisar el código y las licencias de las dependencias.
-- [ ] Preparar una clave de firma de distribución protegida, con copia de seguridad cifrada y acceso restringido al responsable. No publicar contraseñas, claves ni archivos de sesión. Si se utiliza un certificado distinto al de desarrollo, documentar que las APK antiguas no se actualizan directamente.
-- [ ] Compilar desde una copia limpia del repositorio y verificar la firma mediante `apksigner verify --verbose --print-certs`.
-- [ ] Generar el archivo SHA256SUMS.txt para la APK de distribución.
-- [ ] Probar instalación limpia en Android 11+ y en al menos dos fabricantes diferentes.
+- [x] Generar la clave de distribución y protegerla localmente. El certificado es distinto al de desarrollo: las APK de desarrollo no se actualizan directamente.
+- [ ] Preparar una copia de recuperación cifrada e independiente del equipo y verificar su recuperación. No publicar contraseñas, claves ni archivos de sesión.
+- [x] Compilar desde una copia limpia del repositorio y verificar la firma mediante `apksigner verify --verbose --print-certs`.
+- [x] Generar el archivo SHA256SUMS.txt para la APK de distribución.
+- [x] Verificar la instalación del candidato firmado en un dispositivo real con Termux preparado (REDMAGIC, Android 16).
+- [ ] Ampliar la matriz de fabricantes y versiones antes de declarar compatibilidad estable. No es un bloqueo para la beta experimental.
 - [ ] Probar permisos denegados, preparación incompleta, desconexión ADB, inicio, detención y revocación de RDC.
 - [ ] Probar la descarga de una actualización válida y el rechazo de una APK antigua, modificada o con firma diferente.
 - [ ] Habilitar un canal privado de reporte de vulnerabilidades.
