@@ -7,14 +7,14 @@ This checklist applies to Android Commander 0.8.0-beta and future release candid
 - Android 16, REDMAGIC: existing installation, local ADB and RDC process status, setup checklist, metrics screen, language switching, APK installation and signature verified.
 - GitHub Actions: unsigned source compilation and script syntax checks passed ([run 46354564341](https://github.com/silkiengamer-oss/Android-Commander/actions/runs/46354564341)).
 - Local update verifier (UPD-01): selecting the installed 0.8 beta APK correctly returns “La versión no es más reciente” without installing it. The older-version and different-certificate cases remain unverified.
-- Clean installation and end-to-end online updates: not yet verified.
+- Distribution candidate 0.8.0-beta: owner reports successful installation and operation on REDMAGIC Android 16. Installed APK independently verified against the signed distribution candidate (matching SHA-256 and distribution certificate). ADB and RDC connectivity confirmed after installation. Termux was already present, so a completely fresh prerequisite setup and end-to-end online updates remain unverified.
 - Stop/revoke tests must be performed by the device owner or with their explicit approval, because they disconnect remote access.
 
 ## Compatibility matrix
 
 | Platform / manufacturer | Clean setup | Start and stop | Reconnect | Updates |
 |---|---|---|---|---|
-| REDMAGIC, Android 16 | Pending | Partial: start verified | Partial: existing ADB | Pending |
+| REDMAGIC, Android 16 | Distribution APK installed; fresh Termux setup pending | Partial: start verified | Partial: existing ADB | Pending |
 | Pixel, Android 11–16 | Pending | Pending | Pending | Pending |
 | Samsung, Android 11–16 | Pending | Pending | Pending | Pending |
 | Xiaomi / POCO, Android 11–16 | Pending | Pending | Pending | Pending |
