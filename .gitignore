@@ -1,0 +1,12 @@
+build/
+*.apk
+*.idsig
+*.p12
+*.jks
+*.keystore
+*.zip
+android.jar
+.env
+.env.*
+local.properties
+backup-*/
