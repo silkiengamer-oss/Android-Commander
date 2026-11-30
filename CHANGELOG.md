@@ -1,3 +1,31 @@
+# 0.9.3-beta — unreleased / en desarrollo
+
+- Automatic foreground GitHub release checks enabled by default, using the official repository unless a custom channel was selected.
+- Daily successful-check interval, one-hour retry after failure, per-channel and installed-version tracking, one automatic prompt per release asset.
+- Settings switch, last successful check, available version and release-page shortcut. Downloads and Android installation still require user approval.
+
+# 0.9.2-beta — unreleased / en desarrollo
+
+- Refresh local connection state on Home, Setup and Diagnostics navigation/resume, with rate limiting.
+- Reject incomplete, duplicate, stale and superseded probe responses; invalidate cached readings after commands or probe failures.
+- Cancel stale or invalid connection notifications. Add pure Java status tests.
+
+# 0.9.1-beta — unreleased / en desarrollo
+
+- Dedicated settings tab for language, notification and update controls.
+- Select the newest matching APK version instead of prompting for old releases; retain signed package and versionCode verification.
+- Refresh setup status on navigation and return to app, with existing rate limit.
+- Open Downloads after a verified update is saved.
+
+# 0.9.0-beta — unreleased / en desarrollo
+
+- Default official GitHub update channel; preserve explicitly configured alternatives and allow reset.
+- Check SHA-256 asset digest when GitHub provides it, in addition to existing package, certificate and version verification.
+- Promote preparation guide on the home screen.
+- Guided setup progress (five checks) and a next-step action based on the verified device state.
+- Manufacturer-aware battery guidance; no automatic permission grants or remote connection.
+- Keep the existing application ID; increase version code to 10. Distribution signing and in-place upgrade tests remain required.
+
 # Changelog
 
 ## 0.8.0-beta
@@ -8,6 +36,6 @@
 - Adaptive app icon and alternative Quick Settings shortcut.
 
 ## Known limitations
-- No official update channel has been published yet.
+- Official update channel uses public GitHub releases; end-to-end online upgrades still need device validation.
 - Fresh installations on other manufacturers and online update installation are unverified.
 - Session status reflects the local process.

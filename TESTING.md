@@ -50,3 +50,22 @@ These are target test platforms, not claims that every model is supported.
 Report Android version, manufacturer/model, app version, test ID, expected and observed result, and whether the installation is fresh or an upgrade. Remove personal information, pairing codes, credentials and device IDs. Report security concerns privately.
 
 Para informar de un fallo: indica versión de Android, fabricante/modelo, versión de la aplicación, prueba realizada, resultado esperado y resultado real. No adjuntes códigos de vinculación, credenciales ni datos privados.
+
+## 0.9 guided setup acceptance (pending device validation)
+- Check the progress bar and next-step action with missing Termux permission, battery optimization enabled, unknown/stale telemetry, missing dependencies and disconnected ADB.
+- Confirm the next-step action never starts RDC or grants permissions without user interaction; all original manual controls remain available.
+- Check Spanish and English, and manufacturer-specific guidance on REDMAGIC and other available test devices.
+
+## 0.9.1 acceptance
+- Verify four navigation tabs in both languages and state preservation on recreation.
+- Verify only newer update assets are proposed, with stable builds ordered above beta builds of the same version. Run `UpdateVersionTest` on a JDK.
+- Verify Downloads shortcut and setup status refresh on returning from settings.
+
+## 0.9.2 status acceptance
+- Run ProbeStateTest and UpdateVersionTest on a JDK. Test returning from Termux after start/stop, and missing permission or interrupted ADB. No old result should be shown as a new verified reading.
+
+## 0.9.3 automatic updates acceptance
+- Run AutoUpdatePolicyTest alongside the previous pure Java tests.
+- Fresh installation and upgrade from 0.9.2: auto check enabled by default. Launch with network, verify official repo, last successful check and no prompt for older APKs. Reopen and verify throttling.
+- Disable auto checks; manual check still works. Switch channel and restore official channel. Test no network, later retry, newer published beta, dismiss prompt, manual download, and Android installer approval.
+- Test an update result arriving while the activity is paused, and ensure download does not start without explicit consent. No draft or unsigned artifact should be offered.
