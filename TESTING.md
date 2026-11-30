@@ -1,0 +1,50 @@
+# Beta acceptance tests / Pruebas de aceptación
+
+This checklist applies to Android Commander 0.8.0-beta and future release candidates. A successful build is not proof of runtime compatibility. Perform tests on a device you own or are authorized to manage; never publish pairing codes, credentials, device identifiers, or private logs.
+
+## Current evidence
+
+- Android 16, REDMAGIC: existing installation, local ADB and RDC process status, setup checklist, metrics screen, language switching, APK installation and signature verified.
+- GitHub Actions: unsigned source compilation and script syntax checks passed ([run 46354564341](https://github.com/silkiengamer-oss/Android-Commander/actions/runs/46354564341)).
+- Clean installation and end-to-end online updates: not yet verified.
+- Stop/revoke tests must be performed by the device owner or with their explicit approval, because they disconnect remote access.
+
+## Compatibility matrix
+
+| Platform / manufacturer | Clean setup | Start and stop | Reconnect | Updates |
+|---|---|---|---|---|
+| REDMAGIC, Android 16 | Pending | Partial: start verified | Partial: existing ADB | Pending |
+| Pixel, Android 11–16 | Pending | Pending | Pending | Pending |
+| Samsung, Android 11–16 | Pending | Pending | Pending | Pending |
+| Xiaomi / POCO, Android 11–16 | Pending | Pending | Pending | Pending |
+| Motorola, Android 11–16 | Pending | Pending | Pending | Pending |
+
+These are target test platforms, not claims that every model is supported.
+
+## Test cases
+
+| ID | Action | Expected result |
+|---|---|---|
+| SET-01 | Install on a clean device with no Termux | Setup explains the missing prerequisite; no remote session starts. |
+| SET-02 | Deny RUN_COMMAND | The app reports missing authorization and does not execute commands. |
+| SET-03 | Grant permissions and follow preparation | Components are installed; the preparation checklist reports actual status. |
+| ADB-01 | Pair locally using Android's displayed code | User authorization succeeds; connection is reported only when ADB responds. |
+| ADB-02 | Disable wireless debugging | The next explicit check reports disconnected or unconfirmed. |
+| ADB-03 | Re-enable debugging after port changes | Reconnect using the existing authorized pairing, or report a clear failure. |
+| RDC-01 | Start a session manually | RDC process starts and account authorization remains user-controlled. |
+| RDC-02 | Stop the session with owner approval | Only the app-managed RDC process stops; a new status check reflects this. |
+| RDC-03 | Revoke the device in the RDC manager | Remote access is no longer available; local process status alone is not treated as proof of remote availability. |
+| UI-01 | Change Spanish/English and reopen app | Selected interface language persists. |
+| UI-02 | Deny notification permission | App remains usable and reports missing permission. |
+| UI-03 | Enable notifications and check active session | Status notice appears; it expires without a fresh result. |
+| UPD-01 | Select same/older signed APK | Application rejects it as not newer. |
+| UPD-02 | Select APK with a different package or certificate | Application rejects it. |
+| UPD-03 | Query official repository without releases | No APK offered; no crash. |
+| UPD-04 | Download a valid newer release | Package, signature and version checked; manual Android installer required. |
+| UPD-05 | Interrupt network download | No incomplete APK published to Downloads. |
+
+## Reporting / Informar de resultados
+
+Report Android version, manufacturer/model, app version, test ID, expected and observed result, and whether the installation is fresh or an upgrade. Remove personal information, pairing codes, credentials and device IDs. Report security concerns privately.
+
+Para informar de un fallo: indica versión de Android, fabricante/modelo, versión de la aplicación, prueba realizada, resultado esperado y resultado real. No adjuntes códigos de vinculación, credenciales ni datos privados.
