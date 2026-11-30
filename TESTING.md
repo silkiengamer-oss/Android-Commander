@@ -55,3 +55,8 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - Check the progress bar and next-step action with missing Termux permission, battery optimization enabled, unknown/stale telemetry, missing dependencies and disconnected ADB.
 - Confirm the next-step action never starts RDC or grants permissions without user interaction; all original manual controls remain available.
 - Check Spanish and English, and manufacturer-specific guidance on REDMAGIC and other available test devices.
+
+## 0.9.1 acceptance
+- Verify four navigation tabs in both languages and state preservation on recreation.
+- Verify only newer update assets are proposed, with stable builds ordered above beta builds of the same version. Run `UpdateVersionTest` on a JDK.
+- Verify Downloads shortcut and setup status refresh on returning from settings.

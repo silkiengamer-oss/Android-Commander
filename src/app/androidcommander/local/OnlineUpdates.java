@@ -23,16 +23,17 @@ final class OnlineUpdates {
  }throw new IOException("Too many redirects");
  }
  static long copy(InputStream in,OutputStream out,long limit)throws IOException{byte[] b=new byte[16384];int n;long total=0;while((n=in.read(b))!=-1){total+=n;if(total>limit)throw new IOException("File too large");out.write(b,0,n);}return total;}
- static Release find(String repo)throws Exception{
+ static Release find(String repo,String current)throws Exception{
  if(!repoValid(repo))throw new IOException("Invalid repository");
  HttpURLConnection c=connect("https://api.github.com/repos/"+repo+"/releases?per_page=10",true);
  ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){copy(in,out,2*1024*1024);}finally{c.disconnect();}
  JSONArray releases=new JSONArray(out.toString("UTF-8"));
+ Release best=null;String bestVersion=current;
  for(int j=0;j<releases.length();j++){JSONObject r=releases.getJSONObject(j);if(r.optBoolean("draft"))continue;JSONArray assets=r.optJSONArray("assets");if(assets==null)continue;
  for(int i=0;i<assets.length();i++){JSONObject a=assets.getJSONObject(i);String n=a.optString("name"),u=a.optString("browser_download_url");long size=a.optLong("size",0);
- if(APK.matcher(n).matches()&&size>0&&size<=LIMIT&&u.startsWith("https://github.com/"+repo+"/releases/download/"))return new Release(r.optString("tag_name"),u,n,size,a.optString("digest",""));
+ if(APK.matcher(n).matches()&&size>0&&size<=LIMIT&&u.startsWith("https://github.com/"+repo+"/releases/download/")){String version=n.substring("Android-Commander-".length(),n.length()-4);if(UpdateVersion.newer(version,bestVersion)){best=new Release(r.optString("tag_name"),u,n,size,a.optString("digest",""));bestVersion=version;}}
  }}
- return null;
+ return best;
  }
  static File download(Context c,Release r)throws Exception{
  File tmp=File.createTempFile("ac-download-",".apk",c.getCacheDir());boolean ok=false;

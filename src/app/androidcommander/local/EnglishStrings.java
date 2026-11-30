@@ -238,6 +238,11 @@ WORDS.put("Google Pixel: revisa el uso de batería de Termux y permite la activi
 WORDS.put("Motorola: revisa el uso de batería y las opciones de actividad en segundo plano de Termux.","Motorola: review Termux battery usage and background activity options.");
 WORDS.put("OPPO / realme / OnePlus / vivo: busca gestión de batería, actividad en segundo plano e inicio automático, si están disponibles.","OPPO / realme / OnePlus / vivo: look for battery management, background activity and autostart if available.");
 WORDS.put("Otros fabricantes: busca Sin restricciones, Gestión de energía o Actividad en segundo plano y el candado de aplicaciones recientes, si existe.","Other manufacturers: look for no restrictions, power management or background activity and a recent-apps lock if available.");
+WORDS.put("Ajustes","Settings");
+WORDS.put("Ajustes y actualizaciones","Settings and updates");
+WORDS.put("No hay una versión más reciente disponible.","No newer version is available.");
+WORDS.put("Abrir Descargas","Open Downloads");
+WORDS.put("Abre Descargas desde tu gestor de archivos.","Open Downloads in your file manager.");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

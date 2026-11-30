@@ -1,3 +1,10 @@
+# 0.9.1-beta — unreleased / en desarrollo
+
+- Dedicated settings tab for language, notification and update controls.
+- Select the newest matching APK version instead of prompting for old releases; retain signed package and versionCode verification.
+- Refresh setup status on navigation and return to app, with existing rate limit.
+- Open Downloads after a verified update is saved.
+
 # 0.9.0-beta — unreleased / en desarrollo
 
 - Default official GitHub update channel; preserve explicitly configured alternatives and allow reset.
