@@ -12,5 +12,5 @@ javac --release 8 -encoding UTF-8 -cp "$ANDROID_JAR" -d build/classes src/app/an
 jar cf build/classes.jar -C build/classes .
 d8 --min-api 30 --lib "$ANDROID_JAR" --output build/dex build/classes.jar
 (cd build/dex; jar uf ../base.apk classes.dex)
-apksigner sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out Android-Commander-0.9.1-beta.apk build/base.apk
-apksigner verify --verbose Android-Commander-0.9.1-beta.apk
+apksigner sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out Android-Commander-0.9.2-beta.apk build/base.apk
+apksigner verify --verbose Android-Commander-0.9.2-beta.apk

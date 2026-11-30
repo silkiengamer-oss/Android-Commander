@@ -8,7 +8,7 @@ public class StatusResultReceiver extends BroadcastReceiver {
  long id=i.getLongExtra("request",0);
  SharedPreferences p=c.getSharedPreferences("telemetry",Context.MODE_PRIVATE);
  if(id==0||id!=p.getLong("requested",0))return;
- String out=b.getString("stdout","");int exit=b.getInt("exitCode",-1);
+ String out=b.getString("stdout","");if(out==null)out="";int exit=b.getInt("exitCode",-1);
  p.edit().putLong("completed",id).putLong("received",System.currentTimeMillis()).putString("output",out.length()>2000?out.substring(0,2000):out).putInt("exit",exit).apply();
  SessionNotice.update(c,out,exit,System.currentTimeMillis());
  }

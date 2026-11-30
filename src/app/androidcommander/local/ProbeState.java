@@ -1,0 +1,18 @@
+package app.androidcommander.local;
+final class ProbeState {
+ static int flag(String out,String key){
+  if(out==null)return -1;
+  int result=-1;String prefix=key+"=";
+  for(String line:out.split("\\r?\\n")){
+   if(!line.startsWith(prefix))continue;
+   if(result!=-1)return -1;
+   if(line.equals(prefix+"0"))result=0;else if(line.equals(prefix+"1"))result=1;else return -1;
+  }
+  return result;
+ }
+ static boolean complete(String out){return flag(out,"PREP")>=0&&flag(out,"RDC")>=0&&flag(out,"ADB")>=0;}
+ static boolean recent(long received,long now){return received>0&&received<=now&&now-received<30000;}
+ static boolean fresh(String out,int exit,long requested,long completed,long received,long now){
+  return exit==0&&requested>0&&requested==completed&&recent(received,now)&&complete(out);
+ }
+}

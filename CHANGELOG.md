@@ -1,3 +1,9 @@
+# 0.9.2-beta — unreleased / en desarrollo
+
+- Refresh local connection state on Home, Setup and Diagnostics navigation/resume, with rate limiting.
+- Reject incomplete, duplicate, stale and superseded probe responses; invalidate cached readings after commands or probe failures.
+- Cancel stale or invalid connection notifications. Add pure Java status tests.
+
 # 0.9.1-beta — unreleased / en desarrollo
 
 - Dedicated settings tab for language, notification and update controls.

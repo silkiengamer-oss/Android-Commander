@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),dp(10),dp(20),dp(10));root.addView(bar);
  ImageView logo=new ImageView(this);logo.setImageResource(getResources().getIdentifier("ic_brand","drawable",getPackageName()));logo.setContentDescription("Android Commander");bar.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
  TextView brand=new TextView(this);brand.setText("Android Commander");brand.setTextColor(FG);brand.setTextSize(19);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setPadding(dp(12),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
- TextView version=new TextView(this);version.setText("BETA 0.9.1");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
+ TextView version=new TextView(this);version.setText("BETA 0.9.2");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
  scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(6),dp(18),dp(20));scroll.addView(page);
  LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(12),dp(8),dp(12),0);root.addView(nav);setContentView(root);
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
  void render(){page.removeAllViews();content=page;status=null;batteryStatus=null;liveStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;
  for(int i=0;i<tabs.length;i++){tabs[i].setTextColor(i==tab?BG:MUTED);tabs[i].setBackground(shape(i==tab?ACC:PANEL,i==tab?ACC:LINE,12));}
  if(tab==0)home();else if(tab==1)prepare();else if(tab==2)diagnostics();else preferences();refreshStatus();}
- void navigate(int target){tab=target;render();scroll.scrollTo(0,0);if(tab==1)requestProbe(false);}
+ void navigate(int target){tab=target;render();scroll.scrollTo(0,0);if(tab==0||tab==1||tab==2)requestProbe(false);}
  @Override protected void onSaveInstanceState(Bundle out){out.putInt("tab",tab);super.onSaveInstanceState(out);}
  TextView text(String s,int sz,int c,boolean bold){TextView t=new TextView(this);t.setText(tr(s));t.setTextSize(sz);t.setTextColor(c);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setLineSpacing(dp(2),1);t.setPadding(0,dp(3),0,dp(7));content.addView(t);return t;}
  void card(String eyebrow,String title,String body){content=page;LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(15),dp(16),dp(14));c.setBackground(shape(PANEL,LINE,20));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(8),0,dp(8));page.addView(c,p);content=c;text(eyebrow,11,ACC,true);text(title,21,FG,true);if(!body.isEmpty())text(body,14,MUTED,false);}
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
  android.content.SharedPreferences telemetry(){return getSharedPreferences("telemetry",MODE_PRIVATE);}
  void requestProbe(boolean manual){
  if(!installed()||checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){if(manual)toast("Primero autoriza Termux en Preparar.");return;}
- long now=System.currentTimeMillis();if(now-lastRequest<8000&&requestId!=0)return;
+ long now=System.currentTimeMillis();if(now>=lastRequest&&now-lastRequest<8000&&requestId!=0)return;
  lastRequest=now;requestId=now;
  telemetry().edit().putLong("requested",now).apply();
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
@@ -166,19 +166,21 @@ public class MainActivity extends Activity {
  Intent result=new Intent(this,StatusResultReceiver.class).setAction("app.androidcommander.local.STATUS_RESULT").putExtra("request",now);
  int flags=android.app.PendingIntent.FLAG_ONE_SHOT|(android.os.Build.VERSION.SDK_INT>=31?android.app.PendingIntent.FLAG_MUTABLE:0);
  i.putExtra("com.termux.RUN_COMMAND_PENDING_INTENT",android.app.PendingIntent.getBroadcast(this,(int)(now&0x7fffffff),result,flags));
- try{startService(i);if(liveStatus!=null)liveStatus.setText(tr("Consultando Termux…"));}catch(Exception e){if(liveStatus!=null)liveStatus.setText(tr("No se pudo consultar Termux. Revisa permisos."));}
+ try{startService(i);if(liveStatus!=null)liveStatus.setText(tr("Consultando Termux…"));}catch(Exception e){invalidateProbe();if(liveStatus!=null)liveStatus.setText(tr("No se pudo consultar Termux. Revisa permisos."));}
  }
+ void invalidateProbe(){telemetry().edit().remove("requested").remove("completed").remove("received").remove("output").remove("exit").apply();requestId=0;lastRequest=0;SessionNotice.cancel(this);}
+ boolean probeKnown(android.content.SharedPreferences p){return installed()&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED&&ProbeState.fresh(p.getString("output",""),p.getInt("exit",-1),p.getLong("requested",0),p.getLong("completed",0),p.getLong("received",0),System.currentTimeMillis());}
  void showProbe(){
  refreshChecklist();if(liveStatus==null&&thermalLabel==null)return;
  android.content.SharedPreferences p=telemetry();long received=p.getLong("received",0),done=p.getLong("completed",0);
  String out=p.getString("output","");
- boolean valid=received>0&&System.currentTimeMillis()-received<30000&&p.getInt("exit",-1)==0&&out.contains("PREP=");
+ boolean valid=probeKnown(p);
  if(liveStatus!=null){
  if(valid){
- boolean prep=out.contains("PREP=1"),rdc=out.contains("RDC=1"),adb=out.contains("ADB=1");
+ boolean prep=ProbeState.flag(out,"PREP")==1,rdc=ProbeState.flag(out,"RDC")==1,adb=ProbeState.flag(out,"ADB")==1;
  liveStatus.setText(tr("Preparación: ")+tr(prep?"lista":"pendiente")+tr("\nRDC (proceso local): ")+tr(rdc?"activo":"no activo")+"\nADB: "+tr(adb?"conectado":"no conectado")+tr("\nActualizado: ")+new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.getDefault()).format(new java.util.Date(received)));
  liveStatus.setTextColor(prep&&rdc&&adb?ACC:AMBER);
- }else if(requestId!=0&&System.currentTimeMillis()-lastRequest<10000){liveStatus.setText(tr("Consultando Termux…"));liveStatus.setTextColor(MUTED);}
+ }else if(requestId!=0&&System.currentTimeMillis()>=lastRequest&&System.currentTimeMillis()-lastRequest<10000){liveStatus.setText(tr("Consultando Termux…"));liveStatus.setTextColor(MUTED);}
  else{liveStatus.setText(tr("Estado sin confirmar. Pulsa Actualizar estado. Si falla, revisa la autorización de Termux."));liveStatus.setTextColor(AMBER);}
  }
  if(thermalLabel!=null){String value="Sin lectura ADB reciente";if(valid){for(String l:out.split("\\n"))if(l.startsWith("THERMAL=")){String x=l.substring(8).trim();value=x.equals("0")?tr("Sin alerta térmica"):(tr("Nivel térmico Android: ")+x);}}thermalLabel.setText(tr(value));}
@@ -230,14 +232,14 @@ public class MainActivity extends Activity {
  boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED,battery=false;
  try{battery=termux&&getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}
  android.content.SharedPreferences p=telemetry();String out=p.getString("output","");
- boolean known=p.getLong("received",0)>0&&System.currentTimeMillis()-p.getLong("received",0)<30000&&p.getInt("exit",-1)==0&&out.contains("PREP=");
- String line=checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,true)+"\n"+checkLine("Integración y scripts",out.contains("PREP=1"),known)+"\n"+checkLine("ADB autorizado y conectado",out.contains("ADB=1"),known);
+ boolean known=probeKnown(p);
+ String line=checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,true)+"\n"+checkLine("Integración y scripts",ProbeState.flag(out,"PREP")==1,known)+"\n"+checkLine("ADB autorizado y conectado",ProbeState.flag(out,"ADB")==1,known);
  checklist.setText(line);
- boolean prep=known&&out.contains("PREP=1"),adb=known&&out.contains("ADB=1");int count=(termux?1:0)+(permission?1:0)+(battery?1:0)+(prep?1:0)+(adb?1:0);
+ boolean prep=known&&ProbeState.flag(out,"PREP")==1,adb=known&&ProbeState.flag(out,"ADB")==1;int count=(termux?1:0)+(permission?1:0)+(battery?1:0)+(prep?1:0)+(adb?1:0);
  if(setupBar!=null)setupBar.setProgress(count);if(setupProgress!=null)setupProgress.setText(count+" / 5 · "+tr("Comprobaciones correctas"));
  if(setupNext!=null)setupNext.setText(tr("Siguiente paso: ")+tr(!termux?"Instalar Termux":!permission?"Autorizar Termux":!battery?"Revisar batería":!known?"Consultar estado":!prep?"Preparar componentes":!adb?"Vincular o conectar ADB":"Volver a Inicio"));
  }
- void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=p.getLong("received",0)>0&&System.currentTimeMillis()-p.getLong("received",0)<30000&&p.getInt("exit",-1)==0&&out.contains("PREP=");if(!known){requestProbe(true);return;}if(!out.contains("PREP=1")){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(!out.contains("ADB=1")){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
+ void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=probeKnown(p);if(!known){requestProbe(true);return;}if(ProbeState.flag(out,"PREP")!=1){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(ProbeState.flag(out,"ADB")!=1){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
  String checkLine(String name,boolean ok,boolean known){return (known?(ok?"✓ ":"! "):"– ")+tr(name)+" · "+tr(known?(ok?"Correcto":"Revisar"):"Sin verificar");}
  boolean updateBusy=false;
  String updateRepo(){String repo=getSharedPreferences("ui",MODE_PRIVATE).getString("updateRepo","").trim();return repo.isEmpty()?OnlineUpdates.DEFAULT_REPO:repo;}
@@ -315,7 +317,7 @@ public class MainActivity extends Activity {
  }
 
  boolean installed(){try{getPackageManager().getPackageInfo("com.termux",0);return true;}catch(Exception e){return false;}}
- @Override public void onResume(){super.onResume();visible=true;refreshStatus();refreshNoticeLabel();showProbe();sampleMetrics();handler.removeCallbacks(ticker);handler.post(ticker);if(tab==1)requestProbe(false); }
+ @Override public void onResume(){super.onResume();visible=true;refreshStatus();refreshNoticeLabel();showProbe();sampleMetrics();handler.removeCallbacks(ticker);handler.post(ticker);if(tab==0||tab==1||tab==2)requestProbe(false); }
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==71){refreshNoticeLabel();refreshNoticeFromCache();if(SessionNotice.allowed(this))requestProbe(false);}if(r==7 && g.length>0 && g[0]!=PackageManager.PERMISSION_GRANTED)toast("Concede el permiso desde los ajustes de la aplicación.");}
  void toast(String s){Toast.makeText(this,tr(s),Toast.LENGTH_LONG).show();}
  void web(String s){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(s)));}catch(Exception e){toast("No se pudo abrir el enlace");}}
@@ -342,5 +344,5 @@ public class MainActivity extends Activity {
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
  i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc",cmd+"\nr=$?; echo; echo \"Resultado: $r\"; read -r -p 'Pulsa Intro para cerrar.' _; exit \"$r\""});
  i.putExtra("com.termux.RUN_COMMAND_WORKDIR",ROOT+"/home");i.putExtra("com.termux.RUN_COMMAND_BACKGROUND",false);i.putExtra("com.termux.RUN_COMMAND_SESSION_ACTION","0");i.putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL",label);
- try{startService(i);toast("Orden enviada a Termux. Revisa su notificación si no se abre.");}catch(Exception ex){toast("Termux no aceptó la orden. Revisa los permisos y la integración.");}}
+ try{startService(i);invalidateProbe();toast("Orden enviada a Termux. Revisa su notificación si no se abre.");}catch(Exception ex){toast("Termux no aceptó la orden. Revisa los permisos y la integración.");}}
 }

@@ -60,3 +60,6 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - Verify four navigation tabs in both languages and state preservation on recreation.
 - Verify only newer update assets are proposed, with stable builds ordered above beta builds of the same version. Run `UpdateVersionTest` on a JDK.
 - Verify Downloads shortcut and setup status refresh on returning from settings.
+
+## 0.9.2 status acceptance
+- Run ProbeStateTest and UpdateVersionTest on a JDK. Test returning from Termux after start/stop, and missing permission or interrupted ADB. No old result should be shown as a new verified reading.
