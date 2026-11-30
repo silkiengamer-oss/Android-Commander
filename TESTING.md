@@ -6,6 +6,7 @@ This checklist applies to Android Commander 0.8.0-beta and future release candid
 
 - Android 16, REDMAGIC: existing installation, local ADB and RDC process status, setup checklist, metrics screen, language switching, APK installation and signature verified.
 - GitHub Actions: unsigned source compilation and script syntax checks passed ([run 46354564341](https://github.com/silkiengamer-oss/Android-Commander/actions/runs/46354564341)).
+- Local update verifier (UPD-01): selecting the installed 0.8 beta APK correctly returns “La versión no es más reciente” without installing it. The older-version and different-certificate cases remain unverified.
 - Clean installation and end-to-end online updates: not yet verified.
 - Stop/revoke tests must be performed by the device owner or with their explicit approval, because they disconnect remote access.
 
