@@ -243,6 +243,14 @@ WORDS.put("Ajustes y actualizaciones","Settings and updates");
 WORDS.put("No hay una versión más reciente disponible.","No newer version is available.");
 WORDS.put("Abrir Descargas","Open Downloads");
 WORDS.put("Abre Descargas desde tu gestor de archivos.","Open Downloads in your file manager.");
+WORDS.put("Buscar actualizaciones automáticamente","Automatically check for updates");
+WORDS.put("Al abrir la aplicación se consulta GitHub como máximo una vez al día; si falla, se reintenta después de una hora. No se descargan ni instalan APK sin tu aprobación.","When the app opens, GitHub is checked at most once per day; failed checks are retried after one hour. APKs are not downloaded or installed without your approval.");
+WORDS.put("Última comprobación: ","Last checked: ");
+WORDS.put("Sin comprobaciones","Not checked yet");
+WORDS.put("Actualización disponible: ","Update available: ");
+WORDS.put("Nueva actualización disponible","New update available");
+WORDS.put("Más tarde","Later");
+WORDS.put("Ver publicaciones en GitHub","View releases on GitHub");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

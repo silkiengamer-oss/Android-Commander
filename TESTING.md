@@ -63,3 +63,9 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 
 ## 0.9.2 status acceptance
 - Run ProbeStateTest and UpdateVersionTest on a JDK. Test returning from Termux after start/stop, and missing permission or interrupted ADB. No old result should be shown as a new verified reading.
+
+## 0.9.3 automatic updates acceptance
+- Run AutoUpdatePolicyTest alongside the previous pure Java tests.
+- Fresh installation and upgrade from 0.9.2: auto check enabled by default. Launch with network, verify official repo, last successful check and no prompt for older APKs. Reopen and verify throttling.
+- Disable auto checks; manual check still works. Switch channel and restore official channel. Test no network, later retry, newer published beta, dismiss prompt, manual download, and Android installer approval.
+- Test an update result arriving while the activity is paused, and ensure download does not start without explicit consent. No draft or unsigned artifact should be offered.

@@ -1,3 +1,9 @@
+# 0.9.3-beta — unreleased / en desarrollo
+
+- Automatic foreground GitHub release checks enabled by default, using the official repository unless a custom channel was selected.
+- Daily successful-check interval, one-hour retry after failure, per-channel and installed-version tracking, one automatic prompt per release asset.
+- Settings switch, last successful check, available version and release-page shortcut. Downloads and Android installation still require user approval.
+
 # 0.9.2-beta — unreleased / en desarrollo
 
 - Refresh local connection state on Home, Setup and Diagnostics navigation/resume, with rate limiting.
@@ -30,6 +36,6 @@
 - Adaptive app icon and alternative Quick Settings shortcut.
 
 ## Known limitations
-- No official update channel has been published yet.
+- Official update channel uses public GitHub releases; end-to-end online upgrades still need device validation.
 - Fresh installations on other manufacturers and online update installation are unverified.
 - Session status reflects the local process.
