@@ -219,6 +219,25 @@ WORDS.put("Descargando y verificando…","Downloading and verifying…");
 WORDS.put("Actualización verificada","Update verified");
 WORDS.put("APK guardada en Descargas/Android Commander. Ábrela con el instalador de Android para actualizar.","APK saved in Downloads/Android Commander. Open it with the Android installer to update.");
 WORDS.put("No se pudo descargar o verificar la APK.","Could not download or verify APK.");
+WORDS.put("Comprobaciones correctas","Checks passed");
+WORDS.put("Siguiente paso: ","Next step: ");
+WORDS.put("Ir al siguiente paso","Go to next step");
+WORDS.put("Instalar Termux","Install Termux");
+WORDS.put("Autorizar Termux","Authorize Termux");
+WORDS.put("Revisar batería","Review battery settings");
+WORDS.put("Consultar estado","Check status");
+WORDS.put("Preparar componentes","Prepare components");
+WORDS.put("Vincular o conectar ADB","Pair or connect ADB");
+WORDS.put("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.","First enable integration in Termux, then grant command permission in Android Commander.");
+WORDS.put("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.","Use the connection port if already paired. For first-time setup, pair ADB in developer options.");
+WORDS.put("Los nombres de los menús pueden variar según la versión de Android y del fabricante.","Menu names may vary by Android version and manufacturer.");
+WORDS.put("REDMAGIC / nubia: busca Gestión de energía, actividad en segundo plano y el candado de aplicaciones recientes, si están disponibles.","REDMAGIC / nubia: look for power management, background activity and the recent-apps lock if available.");
+WORDS.put("Xiaomi / Redmi / POCO: busca Ahorro de batería de aplicaciones, Sin restricciones y el inicio automático, si están disponibles.","Xiaomi / Redmi / POCO: look for app battery saver, no restrictions and autostart if available.");
+WORDS.put("Samsung: busca Límites de uso en segundo plano y comprueba que Termux no esté en suspensión ni suspensión profunda.","Samsung: look for background usage limits and check that Termux is not sleeping or deep sleeping.");
+WORDS.put("Google Pixel: revisa el uso de batería de Termux y permite la actividad en segundo plano.","Google Pixel: review Termux battery usage and allow background activity.");
+WORDS.put("Motorola: revisa el uso de batería y las opciones de actividad en segundo plano de Termux.","Motorola: review Termux battery usage and background activity options.");
+WORDS.put("OPPO / realme / OnePlus / vivo: busca gestión de batería, actividad en segundo plano e inicio automático, si están disponibles.","OPPO / realme / OnePlus / vivo: look for battery management, background activity and autostart if available.");
+WORDS.put("Otros fabricantes: busca Sin restricciones, Gestión de energía o Actividad en segundo plano y el candado de aplicaciones recientes, si existe.","Other manufacturers: look for no restrictions, power management or background activity and a recent-apps lock if available.");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

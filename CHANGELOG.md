@@ -3,6 +3,8 @@
 - Default official GitHub update channel; preserve explicitly configured alternatives and allow reset.
 - Check SHA-256 asset digest when GitHub provides it, in addition to existing package, certificate and version verification.
 - Promote preparation guide on the home screen.
+- Guided setup progress (five checks) and a next-step action based on the verified device state.
+- Manufacturer-aware battery guidance; no automatic permission grants or remote connection.
 - Keep the existing application ID; increase version code to 10. Distribution signing and in-place upgrade tests remain required.
 
 # Changelog

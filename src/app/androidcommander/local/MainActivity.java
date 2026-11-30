@@ -20,6 +20,9 @@ public class MainActivity extends Activity {
  static final String BASE="$HOME/.android-commander-app";
  static final int BG=0xff0b1219, PANEL=0xff15222d, FG=0xffe9f3f4, SUB=0xffa6bfc4, ACC=0xff5eead4;
  LinearLayout page;
+ ScrollView scroll;
+ TextView setupProgress,setupNext;
+ ProgressBar setupBar;
  TextView status;
  interface Action {void run();}
  @Override public void onCreate(Bundle saved){
@@ -32,7 +35,7 @@ public class MainActivity extends Activity {
  ImageView logo=new ImageView(this);logo.setImageResource(getResources().getIdentifier("ic_brand","drawable",getPackageName()));logo.setContentDescription("Android Commander");bar.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
  TextView brand=new TextView(this);brand.setText("Android Commander");brand.setTextColor(FG);brand.setTextSize(19);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setPadding(dp(12),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
  TextView version=new TextView(this);version.setText("BETA 0.9");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
- ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+ scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(6),dp(18),dp(20));scroll.addView(page);
  LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(12),dp(8),dp(12),0);root.addView(nav);setContentView(root);
  String[] labels={"Inicio","Preparar","Diagnóstico"};for(int n=0;n<3;n++){final int ix=n;Button b=new Button(this);b.setAllCaps(false);b.setText(tr(labels[n]));b.setTextSize(13);b.setTextColor(FG);b.setBackground(shape(PANEL,LINE,12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);p.setMargins(dp(3),0,dp(3),0);nav.addView(b,p);b.setOnClickListener(v->{tab=ix;render();scroll.scrollTo(0,0);});tabs[n]=b;}
@@ -42,7 +45,7 @@ public class MainActivity extends Activity {
  int tab=0; Button[] tabs=new Button[3]; LinearLayout content; TextView batteryStatus;
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  GradientDrawable shape(int fill,int stroke,int r){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(r));d.setStroke(dp(1),stroke);return d;}
- void render(){page.removeAllViews();content=page;status=null;batteryStatus=null;liveStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;
+ void render(){page.removeAllViews();content=page;status=null;batteryStatus=null;liveStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;
  for(int i=0;i<tabs.length;i++){tabs[i].setTextColor(i==tab?BG:MUTED);tabs[i].setBackground(shape(i==tab?ACC:PANEL,i==tab?ACC:LINE,12));}
  if(tab==0)home();else if(tab==1)prepare();else diagnostics();refreshStatus();}
  TextView text(String s,int sz,int c,boolean bold){TextView t=new TextView(this);t.setText(tr(s));t.setTextSize(sz);t.setTextColor(c);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setLineSpacing(dp(2),1);t.setPadding(0,dp(3),0,dp(7));content.addView(t);return t;}
@@ -59,7 +62,7 @@ public class MainActivity extends Activity {
  primary("Iniciar Android Commander",()->new AlertDialog.Builder(this).setTitle(tr("Iniciar acceso remoto")).setMessage(tr("Si faltan componentes, se instalarán primero. La cuenta de RDC que autorices podrá ejecutar comandos y controlar tu Android vinculado. ¿Iniciar ahora?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander()).setNegativeButton(tr("Cancelar"),null).show());
  button("Detener mi sesión RDC",()->stopCommander());
  card("PREPARACIÓN","Configura una sola vez","Autoriza Termux y ADB. Si faltan dependencias, Iniciar las prepara automáticamente.");
- primary("Abrir guía de preparación",()->{tab=1;render();});
+ primary("Abrir guía de preparación",()->{tab=1;render();scroll.scrollTo(0,0);});
  batteryStatus=text("",13,AMBER,true);
  card("PRIVACIDAD","Tú decides cuándo conectar","No se inicia el acceso remoto automáticamente al encender el móvil. Usa Exit en la notificación de Termux para desconectarte.");
  button("Gestionar o revocar dispositivos",()->web("https://mcp.desktopcommander.app/"));
@@ -86,7 +89,8 @@ public class MainActivity extends Activity {
  button("Abrir ajustes de Termux",()->settings("com.termux"));
  text("3. Permite las notificaciones de Termux y pulsa Acquire wakelock en su notificación. El bloqueo puede aumentar el consumo de batería.",14,FG,false);
  button("Abrir notificaciones de Termux",()->{Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);i.putExtra(Settings.EXTRA_APP_PACKAGE,"com.termux");try{startActivity(i);}catch(Exception e){settings("com.termux");}});
- text("4. En REDMAGIC, Xiaomi y otros fabricantes puede ser necesario bloquear Termux en aplicaciones recientes con el candado. Si no encuentras Sin restricciones, busca Gestión de energía o Actividad en segundo plano.",13,MUTED,false);
+ text("4. "+tr(manufacturerTip()),13,MUTED,false);
+ text("Los nombres de los menús pueden variar según la versión de Android y del fabricante.",12,MUTED,false);
  text("5. Si Termux no abre desde Android Commander, revisa Mostrar sobre otras aplicaciones para Termux, cuando sea necesario.",13,MUTED,false);
  button("Abrir permisos de superposición",()->systemSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
  text("La app puede comprobar la exclusión de optimización estándar de Android, pero no los controles específicos de cada fabricante.",12,MUTED,false);
@@ -203,7 +207,17 @@ public class MainActivity extends Activity {
  void changeLanguage(){getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("en",!english()).apply();recreate();}
  void setupChecklist(){
  card("LISTA DE PREPARACIÓN","Comprueba antes de conectar","Los permisos específicos del fabricante se revisan manualmente.");
- checklist=text("",14,FG,true);refreshChecklist();button("Actualizar comprobaciones",()->{refreshChecklist();requestProbe(true);});
+ setupProgress=text("",15,ACC,true);setupBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);setupBar.setMax(5);setupBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC));content.addView(setupBar,new LinearLayout.LayoutParams(-1,dp(9)));setupNext=text("",14,FG,true);
+ checklist=text("",14,FG,true);refreshChecklist();button("Ir al siguiente paso",()->nextSetup());button("Actualizar comprobaciones",()->{refreshChecklist();requestProbe(true);});
+ }
+ String manufacturerTip(){String m=android.os.Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT),b=android.os.Build.BRAND.toLowerCase(java.util.Locale.ROOT);String id=m+" "+b;
+ if(id.contains("nubia")||id.contains("redmagic")||id.contains("zte"))return "REDMAGIC / nubia: busca Gestión de energía, actividad en segundo plano y el candado de aplicaciones recientes, si están disponibles.";
+ if(id.contains("xiaomi")||id.contains("redmi")||id.contains("poco"))return "Xiaomi / Redmi / POCO: busca Ahorro de batería de aplicaciones, Sin restricciones y el inicio automático, si están disponibles.";
+ if(id.contains("samsung"))return "Samsung: busca Límites de uso en segundo plano y comprueba que Termux no esté en suspensión ni suspensión profunda.";
+ if(id.contains("google")||id.contains("pixel"))return "Google Pixel: revisa el uso de batería de Termux y permite la actividad en segundo plano.";
+ if(id.contains("motorola")||id.contains("lenovo"))return "Motorola: revisa el uso de batería y las opciones de actividad en segundo plano de Termux.";
+ if(id.contains("oppo")||id.contains("realme")||id.contains("oneplus")||id.contains("vivo"))return "OPPO / realme / OnePlus / vivo: busca gestión de batería, actividad en segundo plano e inicio automático, si están disponibles.";
+ return "Otros fabricantes: busca Sin restricciones, Gestión de energía o Actividad en segundo plano y el candado de aplicaciones recientes, si existe.";
  }
  void refreshChecklist(){
  if(checklist==null)return;
@@ -213,7 +227,11 @@ public class MainActivity extends Activity {
  boolean known=p.getLong("received",0)>0&&System.currentTimeMillis()-p.getLong("received",0)<30000&&p.getInt("exit",-1)==0&&out.contains("PREP=");
  String line=checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,true)+"\n"+checkLine("Integración y scripts",out.contains("PREP=1"),known)+"\n"+checkLine("ADB autorizado y conectado",out.contains("ADB=1"),known);
  checklist.setText(line);
+ boolean prep=known&&out.contains("PREP=1"),adb=known&&out.contains("ADB=1");int count=(termux?1:0)+(permission?1:0)+(battery?1:0)+(prep?1:0)+(adb?1:0);
+ if(setupBar!=null)setupBar.setProgress(count);if(setupProgress!=null)setupProgress.setText(count+" / 5 · "+tr("Comprobaciones correctas"));
+ if(setupNext!=null)setupNext.setText(tr("Siguiente paso: ")+tr(!termux?"Instalar Termux":!permission?"Autorizar Termux":!battery?"Revisar batería":!known?"Consultar estado":!prep?"Preparar componentes":!adb?"Vincular o conectar ADB":"Volver a Inicio"));
  }
+ void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=p.getLong("received",0)>0&&System.currentTimeMillis()-p.getLong("received",0)<30000&&p.getInt("exit",-1)==0&&out.contains("PREP=");if(!known){requestProbe(true);return;}if(!out.contains("PREP=1")){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(!out.contains("ADB=1")){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
  String checkLine(String name,boolean ok,boolean known){return (known?(ok?"✓ ":"! "):"– ")+tr(name)+" · "+tr(known?(ok?"Correcto":"Revisar"):"Sin verificar");}
  boolean updateBusy=false;
  String updateRepo(){String repo=getSharedPreferences("ui",MODE_PRIVATE).getString("updateRepo","").trim();return repo.isEmpty()?OnlineUpdates.DEFAULT_REPO:repo;}

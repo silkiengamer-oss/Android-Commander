@@ -50,3 +50,8 @@ These are target test platforms, not claims that every model is supported.
 Report Android version, manufacturer/model, app version, test ID, expected and observed result, and whether the installation is fresh or an upgrade. Remove personal information, pairing codes, credentials and device IDs. Report security concerns privately.
 
 Para informar de un fallo: indica versión de Android, fabricante/modelo, versión de la aplicación, prueba realizada, resultado esperado y resultado real. No adjuntes códigos de vinculación, credenciales ni datos privados.
+
+## 0.9 guided setup acceptance (pending device validation)
+- Check the progress bar and next-step action with missing Termux permission, battery optimization enabled, unknown/stale telemetry, missing dependencies and disconnected ADB.
+- Confirm the next-step action never starts RDC or grants permissions without user interaction; all original manual controls remain available.
+- Check Spanish and English, and manufacturer-specific guidance on REDMAGIC and other available test devices.
