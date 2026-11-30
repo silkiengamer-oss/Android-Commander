@@ -1,25 +1,31 @@
-# Android Commander — distribución beta
+# Android Commander — publicación y mantenimiento
 
-Proyecto no oficial para Android 11+ que utiliza Termux, ADB inalámbrico y Desktop Commander Remote. No pertenece a Termux ni a Desktop Commander. El usuario autoriza el acceso remoto a su propio dispositivo. No hay inicio automático al encender el teléfono.
+Proyecto independiente y no oficial para Android 11+. Utiliza Termux, ADB inalámbrico y Desktop Commander Remote. El acceso remoto requiere autorización del usuario y no se inicia al arrancar el teléfono.
 
-## Antes de publicar
-- Elegir propietario y nombre de repositorio GitHub, y decidir la licencia del código propio. Revisar las licencias de las dependencias antes de distribuir.
-- Proteger la clave de firma privada y su contraseña, conservar una copia de seguridad cifrada. No incluirlas en GitHub ni en los ZIP.
-- Probar instalación limpia, revocación, arranque y parada, reconexión, permisos en diferentes fabricantes y descarga de una actualización firmada.
-- Verificar la APK con apksigner verify --verbose --print-certs.
-- Publicar SHA256SUMS junto a la APK para comprobar integridad.
+## Estado actual
+- Repositorio público: https://github.com/silkiengamer-oss/Android-Commander
+- Código publicado: 0.8.0-beta, licencia MIT.
+- La APK de desarrollo se utiliza para pruebas privadas; aún no es una descarga oficial.
+- La primera Release pública requiere completar las comprobaciones descritas a continuación.
 
-## Publicación
-1. Crear un repositorio GitHub y subir únicamente los archivos del ZIP de código fuente (sin credenciales, almacén de claves, SDK, cachés ni datos de usuario).
-2. Crear una Release beta con etiqueta v0.8.0-beta.
-3. Adjuntar Android-Commander-0.8-beta.apk y SHA256SUMS.txt.
-4. En Android Commander > Inicio > Actualizaciones, introducir propietario/repositorio.
-5. Buscar actualización, confirmar la descarga y abrir la APK verificada de Descargas/Android Commander.
-6. Android solicita autorización de instalación. No se instala silenciosamente.
-7. En versiones posteriores aumentar versionCode, mantener el package y firmar con la misma clave.
+## Puerta de calidad antes de publicar
+- [ ] Revisar el código y las licencias de las dependencias.
+- [ ] Preparar una clave de firma de distribución protegida, con copia de seguridad cifrada y acceso restringido al responsable. No publicar contraseñas, claves ni archivos de sesión. Si se utiliza un certificado distinto al de desarrollo, documentar que las APK antiguas no se actualizan directamente.
+- [ ] Compilar desde una copia limpia del repositorio y verificar la firma mediante `apksigner verify --verbose --print-certs`.
+- [ ] Generar el archivo SHA256SUMS.txt para la APK de distribución.
+- [ ] Probar instalación limpia en Android 11+ y en al menos dos fabricantes diferentes.
+- [ ] Probar permisos denegados, preparación incompleta, desconexión ADB, inicio, detención y revocación de RDC.
+- [ ] Probar la descarga de una actualización válida y el rechazo de una APK antigua, modificada o con firma diferente.
+- [ ] Habilitar un canal privado de reporte de vulnerabilidades.
+
+## Publicación en GitHub Releases
+1. Elegir un número de versión que coincida con AndroidManifest.xml; aumentar versionCode con cada actualización.
+2. Compilar y firmar con la clave de distribución protegida. Verificar el certificado y el hash.
+3. Crear un borrador desde https://github.com/silkiengamer-oss/Android-Commander/releases/new y seleccionar el commit de esa compilación.
+4. Adjuntar la APK firmada y SHA256SUMS.txt; incluir requisitos, cambios, riesgos y limitaciones. Marcar como pre-release mientras sea beta.
+5. Revisar el borrador antes de publicarlo.
+6. En la app, ir a Inicio > Actualizaciones y configurar `silkiengamer-oss/Android-Commander`. La búsqueda y descarga requieren una acción del usuario; Android controla la instalación.
+7. Verificar la actualización con una segunda versión firmada con el mismo certificado de distribución.
 
 ## Seguridad y privacidad
-El control remoto proporciona acceso amplio al entorno Termux y al Android vinculado. No compartas claves de vinculación, códigos de acceso ni credenciales. Detén la sesión, desactiva la depuración inalámbrica y revoca el dispositivo cuando sea necesario. La aplicación consulta GitHub únicamente al pulsar Buscar actualización. No envía métricas a GitHub. El canal de actualizaciones exige HTTPS y valida la firma y versión antes de guardar una APK; no sustituye las comprobaciones del instalador Android.
-
-## Estado
-Beta para pruebas privadas. No existe todavía un repositorio público oficial. No se ha verificado la descarga extremo a extremo de una actualización propia publicada.
+El acceso remoto proporciona acceso amplio al entorno Termux y al Android vinculado. No compartas claves de vinculación, códigos de acceso ni credenciales. Detén la sesión, desactiva la depuración inalámbrica y revoca el dispositivo cuando sea necesario. La aplicación consulta GitHub al pulsar Buscar actualización y no envía métricas a GitHub. HTTPS, la comprobación del paquete y del certificado y la comprobación de versión no sustituyen las verificaciones del instalador Android.
