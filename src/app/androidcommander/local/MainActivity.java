@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),dp(10),dp(20),dp(10));root.addView(bar);
  ImageView logo=new ImageView(this);logo.setImageResource(getResources().getIdentifier("ic_brand","drawable",getPackageName()));logo.setContentDescription("Android Commander");bar.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
  TextView brand=new TextView(this);brand.setText("Android Commander");brand.setTextColor(FG);brand.setTextSize(19);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setPadding(dp(12),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
- TextView version=new TextView(this);version.setText("BETA 0.8");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
+ TextView version=new TextView(this);version.setText("BETA 0.9");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(6),dp(18),dp(20));scroll.addView(page);
  LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(12),dp(8),dp(12),0);root.addView(nav);setContentView(root);
@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
  primary("Iniciar Android Commander",()->new AlertDialog.Builder(this).setTitle(tr("Iniciar acceso remoto")).setMessage(tr("Si faltan componentes, se instalarán primero. La cuenta de RDC que autorices podrá ejecutar comandos y controlar tu Android vinculado. ¿Iniciar ahora?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander()).setNegativeButton(tr("Cancelar"),null).show());
  button("Detener mi sesión RDC",()->stopCommander());
  card("PREPARACIÓN","Configura una sola vez","Autoriza Termux y ADB. Si faltan dependencias, Iniciar las prepara automáticamente.");
- button("Abrir guía de preparación",()->{tab=1;render();});
+ primary("Abrir guía de preparación",()->{tab=1;render();});
  batteryStatus=text("",13,AMBER,true);
  card("PRIVACIDAD","Tú decides cuándo conectar","No se inicia el acceso remoto automáticamente al encender el móvil. Usa Exit en la notificación de Termux para desconectarte.");
  button("Gestionar o revocar dispositivos",()->web("https://mcp.desktopcommander.app/"));
@@ -216,19 +216,21 @@ public class MainActivity extends Activity {
  }
  String checkLine(String name,boolean ok,boolean known){return (known?(ok?"✓ ":"! "):"– ")+tr(name)+" · "+tr(known?(ok?"Correcto":"Revisar"):"Sin verificar");}
  boolean updateBusy=false;
+ String updateRepo(){String repo=getSharedPreferences("ui",MODE_PRIVATE).getString("updateRepo","").trim();return repo.isEmpty()?OnlineUpdates.DEFAULT_REPO:repo;}
  void onlineSettings(){
- card("ACTUALIZACIONES","Canal de distribución","Configura un repositorio público de GitHub de confianza. No hay canal oficial configurado de fábrica.");
- String repo=getSharedPreferences("ui",MODE_PRIVATE).getString("updateRepo","");
- text(repo.isEmpty()?"Repositorio sin configurar":repo,13,MUTED,true);
+ card("ACTUALIZACIONES","Canal de distribución","El canal oficial está configurado. Puedes cambiarlo por otro repositorio público de confianza.");
+ String repo=updateRepo();
+ text(repo,13,MUTED,true);
+ if(!repo.equals(OnlineUpdates.DEFAULT_REPO))button("Restablecer canal oficial",()->{getSharedPreferences("ui",MODE_PRIVATE).edit().remove("updateRepo").apply();render();});
  button("Configurar repositorio",()->{
  EditText e=new EditText(this);e.setSingleLine(true);e.setHint("owner/repository");e.setText(repo);
- new AlertDialog.Builder(this).setTitle(tr("Configurar repositorio")).setMessage(tr("Escribe propietario/repositorio. Solo se consultarán publicaciones públicas de GitHub.")).setView(e).setPositiveButton(tr("Guardar"),(d,w)->{String value=e.getText().toString().trim();if(!value.isEmpty()&&!OnlineUpdates.repoValid(value)){toast("Repositorio no válido");return;}getSharedPreferences("ui",MODE_PRIVATE).edit().putString("updateRepo",value).apply();render();}).setNegativeButton(tr("Cancelar"),null).show();
+ new AlertDialog.Builder(this).setTitle(tr("Configurar repositorio")).setMessage(tr("Escribe propietario/repositorio o deja el campo vacío para usar el canal oficial.")).setView(e).setPositiveButton(tr("Guardar"),(d,w)->{String value=e.getText().toString().trim();if(!value.isEmpty()&&!OnlineUpdates.repoValid(value)){toast("Repositorio no válido");return;}getSharedPreferences("ui",MODE_PRIVATE).edit().putString("updateRepo",value).apply();render();}).setNegativeButton(tr("Cancelar"),null).show();
  });
  primary("Buscar actualización en Internet",()->onlineCheck());
  text("La descarga se realiza solo con tu aprobación. Antes de guardarla se comprueba el paquete, la firma y la versión. Android solicita la instalación manual.",13,MUTED,false);
  }
  void onlineCheck(){
- String repo=getSharedPreferences("ui",MODE_PRIVATE).getString("updateRepo","");
+ String repo=updateRepo();
  if(!OnlineUpdates.repoValid(repo)){toast("Configura primero un repositorio público.");return;}if(updateBusy)return;updateBusy=true;toast("Buscando actualizaciones…");
  new Thread(()->{try{OnlineUpdates.Release r=OnlineUpdates.find(repo);
  runOnUiThread(()->{updateBusy=false;if(isFinishing()||isDestroyed())return;if(r==null){toast("No se encontraron APK publicadas.");return;}
@@ -242,7 +244,7 @@ public class MainActivity extends Activity {
  Uri dst=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,v);if(dst==null)throw new IOException();
  try{try(InputStream in=new FileInputStream(tmp);OutputStream out=getContentResolver().openOutputStream(dst)){if(out==null)throw new IOException();OnlineUpdates.copy(in,out,OnlineUpdates.LIMIT);}v.clear();v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);getContentResolver().update(dst,v,null,null);}catch(Exception ex){getContentResolver().delete(dst,null,null);throw ex;}
  runOnUiThread(()->{updateBusy=false;if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(tr("Actualización verificada")).setMessage(info.versionName+"\n\n"+tr("APK guardada en Descargas/Android Commander. Ábrela con el instalador de Android para actualizar.")).setPositiveButton(tr("Cerrar"),null).show();});
- }catch(SecurityException ex){runOnUiThread(()->{updateBusy=false;toast("Paquete diferente o firma no coincidente.");});}
+ }catch(SecurityException ex){runOnUiThread(()->{updateBusy=false;toast("La APK no supera la comprobación de seguridad.");});}
  catch(Exception ex){runOnUiThread(()->{updateBusy=false;toast("No se pudo descargar o verificar la APK.");});}
  finally{if(tmp!=null)tmp.delete();}}).start();
  }

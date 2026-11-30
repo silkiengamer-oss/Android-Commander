@@ -1,3 +1,10 @@
+# 0.9.0-beta — unreleased / en desarrollo
+
+- Default official GitHub update channel; preserve explicitly configured alternatives and allow reset.
+- Check SHA-256 asset digest when GitHub provides it, in addition to existing package, certificate and version verification.
+- Promote preparation guide on the home screen.
+- Keep the existing application ID; increase version code to 10. Distribution signing and in-place upgrade tests remain required.
+
 # Changelog
 
 ## 0.8.0-beta

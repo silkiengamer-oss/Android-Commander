@@ -198,10 +198,12 @@ WORDS.put("Abrir controles","Open controls");
  static {
 WORDS.put("ACTUALIZACIONES","UPDATES");
 WORDS.put("Canal de distribución","Distribution channel");
-WORDS.put("Configura un repositorio público de GitHub de confianza. No hay canal oficial configurado de fábrica.","Configure a trusted public GitHub repository. No official channel is configured by default.");
+WORDS.put("El canal oficial está configurado. Puedes cambiarlo por otro repositorio público de confianza.","The official channel is configured. You can switch to another trusted public repository.");
+ WORDS.put("Restablecer canal oficial","Restore official channel");
+ WORDS.put("La APK no supera la comprobación de seguridad.","The APK failed the security check.");
 WORDS.put("Repositorio sin configurar","Repository not configured");
 WORDS.put("Configurar repositorio","Configure repository");
-WORDS.put("Escribe propietario/repositorio. Solo se consultarán publicaciones públicas de GitHub.","Enter owner/repository. Only public GitHub releases will be checked.");
+WORDS.put("Escribe propietario/repositorio o deja el campo vacío para usar el canal oficial.","Enter owner/repository or leave blank to use the official channel.");
 WORDS.put("Guardar","Save");
 WORDS.put("Repositorio no válido","Invalid repository");
 WORDS.put("Buscar actualización en Internet","Check for updates online");
