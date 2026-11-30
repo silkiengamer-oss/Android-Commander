@@ -1,0 +1,46 @@
+name: Validate Android source
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check shell and JavaScript syntax
+        run: |
+          bash -n build.sh
+          for file in assets/*.sh; do bash -n "$file"; done
+          node --check assets/find-port.js
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile without signing or deploying
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?Android SDK unavailable}"
+          tools="$sdk/build-tools/35.0.0"
+          platform="$sdk/platforms/android-35/android.jar"
+          mkdir -p build/ci/classes build/ci/dex
+          "$tools/aapt2" compile --dir res -o build/ci/resources.zip
+          "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A assets -o build/ci/base.apk build/ci/resources.zip
+          javac --release 8 -encoding UTF-8 -cp "$platform" -d build/ci/classes src/app/androidcommander/local/*.java
+          jar cf build/ci/classes.jar -C build/ci/classes .
+          "$tools/d8" --min-api 30 --lib "$platform" --output build/ci/dex build/ci/classes.jar
+          test -s build/ci/dex/classes.dex
+          "$tools/aapt2" dump badging build/ci/base.apk
