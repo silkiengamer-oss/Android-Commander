@@ -1,0 +1,31 @@
+name: Prepare 0.8 beta release draft
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-draft.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare release draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.8.0-beta
+          if gh release view "$tag" --json isDraft,url; then
+            echo "Release already exists; no changes made."
+            exit 0
+          fi
+          gh release create "$tag" --draft --prerelease --title "Android Commander 0.8.0 Beta" --target 0cfa18f4011d2565b3ed7d0830b00d0337a275e6 --notes-file RELEASE-NOTES-0.8.md
+          gh release view "$tag" --json isDraft,isPrerelease,url
