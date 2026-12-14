@@ -3,7 +3,7 @@ set -e
 umask 077
 base="$HOME/.android-commander-app"
 mkdir -p "$base/rdc"
-rm -f "$base/ready-v3"
+rm -f "$base/ready-v4"
 if ! command -v node >/dev/null || ! command -v npm >/dev/null || ! command -v adb >/dev/null; then
   pkg update
   pkg install -y nodejs-lts android-tools
@@ -16,5 +16,5 @@ fi
 node "$rdc" remote --help >/dev/null
 for s in start.sh stop.sh reconnect.sh toolkit.sh; do bash -n "$base/$s"; done
 node --check "$base/find-port.js"
-touch "$base/ready-v3"
+touch "$base/ready-v4"
 echo 'Preparación terminada. Android Commander listo para iniciar.'

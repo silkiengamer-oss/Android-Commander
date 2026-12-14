@@ -1,3 +1,11 @@
+# 0.9.4-beta — unreleased / en desarrollo
+
+- Clarify pairing port vs six-digit code; accept IPv4:port text while connecting only to loopback. Keep the dialog open on invalid input.
+- Manual ADB connection reports failure unless an authorized shell actually responds.
+- Explicit, user-confirmed RDC recovery mode without ADB; ordinary startup still requires ADB. Reconnect action does not start RDC.
+- Refresh bundled scripts via ready-v4 marker on existing installations without deleting pairing or account data.
+- Add port parser tests and run pure Java tests in CI.
+
 # 0.9.3-beta — unreleased / en desarrollo
 
 - Automatic foreground GitHub release checks enabled by default, using the official repository unless a custom channel was selected.

@@ -251,6 +251,13 @@ WORDS.put("Actualización disponible: ","Update available: ");
 WORDS.put("Nueva actualización disponible","New update available");
 WORDS.put("Más tarde","Later");
 WORDS.put("Ver publicaciones en GitHub","View releases on GitHub");
+WORDS.put("Reconectar ADB","Reconnect ADB");
+WORDS.put("Iniciar RDC sin ADB","Start RDC without ADB");
+WORDS.put("Modo de recuperación: la cuenta de RDC que autorices tendrá acceso a los archivos y comandos disponibles en Termux. No concede permisos ADB ni permite omitir la vinculación de Android. ¿Iniciar esta sesión?","Recovery mode: the RDC account you authorize will have access to files and commands available in Termux. It does not grant ADB permissions or bypass Android pairing. Start this session?");
+WORDS.put("Abre el diálogo de vinculación en Android. Introduce el puerto que va después de los dos puntos de la dirección IP, NO el código de seis cifras. Mantén ese diálogo abierto y escribe el código solo cuando Termux lo pida.","Open the Android pairing dialog. Enter the port after the colon in the IP address, NOT the six-digit code. Keep the dialog open and enter the code only when Termux asks.");
+WORDS.put("Introduce el puerto de la pantalla principal de depuración inalámbrica, no el del diálogo de vinculación.","Enter the port on the main wireless debugging screen, not the pairing dialog.");
+WORDS.put("Eso parece el código de vinculación, no el puerto.","That looks like the pairing code, not the port.");
+WORDS.put("Puerto no válido. Usa un número del 1 al 65535 o una dirección IP con puerto.","Invalid port. Use a number from 1 to 65535 or an IP address with a port.");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

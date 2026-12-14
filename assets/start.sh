@@ -12,11 +12,14 @@ for pid in $(pgrep -x node || true); do
     exit 0
   fi
 done
-if ! bash "$base/reconnect.sh"; then
- echo 'No se encontró ADB. Activa la depuración inalámbrica o conecta el puerto manualmente.'
- echo 'RDC puede funcionar con los archivos de Termux, pero no controlará Android sin ADB.'
- exit 1
-fi
+case "${1:-}" in
+ --without-adb) echo 'Modo de recuperación autorizado: RDC en Termux; ADB no se conecta ni se autoriza desde este modo.';;
+ '') if ! bash "$base/reconnect.sh"; then
+   echo 'No se pudo conectar ADB. Revisa la vinculación, o usa Iniciar RDC sin ADB en Diagnóstico si deseas una sesión de recuperación.'
+   exit 1
+ fi;;
+ *) echo 'Modo de inicio no válido.'; exit 2;;
+esac
 termux-wake-lock
 child=''
 cleanup(){ [[ -z "$child" ]] || kill "$child" 2>/dev/null || true; rm -f "$base/rdc.pid"; termux-wake-unlock; }

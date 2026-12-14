@@ -27,6 +27,11 @@ jobs:
           bash -n build.sh
           for file in assets/*.sh; do bash -n "$file"; done
           node --check assets/find-port.js
+      - name: Test pure Java helpers
+        run: |
+          mkdir -p build/tests
+          javac -encoding UTF-8 -d build/tests src/app/androidcommander/local/{UpdateVersion,ProbeState,AutoUpdatePolicy,AdbPort}.java tests/*Test.java
+          for test in UpdateVersionTest ProbeStateTest AutoUpdatePolicyTest AdbPortTest; do java -cp build/tests app.androidcommander.local.$test; done
       - name: Install Android SDK components
         shell: bash
         run: |

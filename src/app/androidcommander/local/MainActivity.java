@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),dp(10),dp(20),dp(10));root.addView(bar);
  ImageView logo=new ImageView(this);logo.setImageResource(getResources().getIdentifier("ic_brand","drawable",getPackageName()));logo.setContentDescription("Android Commander");bar.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
  TextView brand=new TextView(this);brand.setText("Android Commander");brand.setTextColor(FG);brand.setTextSize(19);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setPadding(dp(12),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
- TextView version=new TextView(this);version.setText("BETA 0.9.3");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
+ TextView version=new TextView(this);version.setText("BETA 0.9.4");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
  scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(6),dp(18),dp(20));scroll.addView(page);
  LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(12),dp(8),dp(12),0);root.addView(nav);setContentView(root);
@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
  liveSwitch();
  primary("Iniciar Android Commander",()->new AlertDialog.Builder(this).setTitle(tr("Iniciar acceso remoto")).setMessage(tr("Si faltan componentes, se instalarán primero. La cuenta de RDC que autorices podrá ejecutar comandos y controlar tu Android vinculado. ¿Iniciar ahora?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander()).setNegativeButton(tr("Cancelar"),null).show());
  button("Detener mi sesión RDC",()->stopCommander());
+ button("Reconectar ADB",()->reconnectAdb());
  card("PREPARACIÓN","Configura una sola vez","Autoriza Termux y ADB. Si faltan dependencias, Iniciar las prepara automáticamente.");
  primary("Abrir guía de preparación",()->navigate(1));
  batteryStatus=text("",13,AMBER,true);
@@ -106,6 +107,7 @@ public class MainActivity extends Activity {
  button("Abrir opciones de desarrollador",()->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
  button("Vincular ADB (primera vez)",()->portDialog(true));
  button("Conectar con puerto manual",()->portDialog(false));
+ button("Reconectar ADB",()->reconnectAdb());
  text("Tras vincular, utiliza el puerto de conexión de la pantalla principal, no el de vinculación. Los códigos no deben compartirse.",13,MUTED,false);
  card("PASO 05 · OPCIONAL","Depuración en un toque","Añade el interruptor de Android a tus ajustes rápidos para activar la depuración sin buscarla cada vez.");
  text("Tu dispositivo: "+android.os.Build.MANUFACTURER+" · Android "+android.os.Build.VERSION.RELEASE,12,ACC,true);
@@ -131,7 +133,9 @@ public class MainActivity extends Activity {
  primary("Diagnóstico gaming",()->diagnostic("gaming","Diagnóstico gaming"));
  text("La frecuencia de pantalla no equivale a los FPS del juego. Los sensores del fabricante pueden requerir comprobaciones adicionales.",13,MUTED,false);
  card("AYUDA","¿No conecta?","Comprueba la depuración inalámbrica, la conexión Wi-Fi y los ajustes de segundo plano. Revisa la notificación de Termux.");
- button("Revisar preparación",()->{tab=1;render();});
+ button("Revisar preparación",()->navigate(1));
+ button("Reconectar ADB",()->reconnectAdb());
+ button("Iniciar RDC sin ADB",()->new AlertDialog.Builder(this).setTitle(tr("Iniciar RDC sin ADB")).setMessage(tr("Modo de recuperación: la cuenta de RDC que autorices tendrá acceso a los archivos y comandos disponibles en Termux. No concede permisos ADB ni permite omitir la vinculación de Android. ¿Iniciar esta sesión?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander(true)).setNegativeButton(tr("Cancelar"),null).show());
  button("Reparar componentes",()->new AlertDialog.Builder(this).setTitle(tr("Reparar instalación")).setMessage(tr("Comprueba y reinstala los componentes necesarios sin borrar la vinculación ADB ni las credenciales. No inicia RDC.")).setPositiveButton(tr("Reparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show());
  button("Abrir Termux",()->openTermux());
  }
@@ -145,7 +149,7 @@ public class MainActivity extends Activity {
  }catch(Exception e){toast("Abre el panel de ajustes rápidos, pulsa Editar y añade Ajustes ADB.");}
  }else toast("Abre el panel de ajustes rápidos, pulsa Editar y añade Ajustes ADB.");
  }
- static final String PROBE="base=\"$HOME/.android-commander-app\"\nif [ -f \"$base/ready-v3\" ] && [ -r \"$base/start.sh\" ] && [ -r \"$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js\" ]; then echo PREP=1; else echo PREP=0; fi\np=$(cat \"$base/rdc.pid\" 2>/dev/null || true)\nif [[ \"$p\" =~ ^[0-9]+$ ]] && kill -0 \"$p\" 2>/dev/null && tr '\\0' '\\n' < \"/proc/$p/cmdline\" | grep -Fxq \"$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js\"; then echo RDC=1; else echo RDC=0; fi\nif command -v adb >/dev/null; then\n serial=$(timeout 3 adb devices | awk '$1 ~ /^127[.]0[.]0[.]1:[0-9]+$/ && $2==\"device\"{print $1;exit}')\n if [ -n \"$serial\" ] && timeout 3 adb -s \"$serial\" shell true >/dev/null 2>&1; then\n  echo ADB=1\n  timeout 3 adb -s \"$serial\" shell dumpsys thermalservice | grep -m1 '^Thermal Status:' | sed 's/Thermal Status: */THERMAL=/' || true\n else echo ADB=0; fi\nelse echo ADB=0; fi\nexit 0";
+ static final String PROBE="base=\"$HOME/.android-commander-app\"\nif [ -f \"$base/ready-v4\" ] && [ -r \"$base/start.sh\" ] && [ -r \"$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js\" ]; then echo PREP=1; else echo PREP=0; fi\np=$(cat \"$base/rdc.pid\" 2>/dev/null || true)\nif [[ \"$p\" =~ ^[0-9]+$ ]] && kill -0 \"$p\" 2>/dev/null && tr '\\0' '\\n' < \"/proc/$p/cmdline\" | grep -Fxq \"$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js\"; then echo RDC=1; else echo RDC=0; fi\nif command -v adb >/dev/null; then\n serial=$(timeout 3 adb devices | awk '$1 ~ /^127[.]0[.]0[.]1:[0-9]+$/ && $2==\"device\"{print $1;exit}')\n if [ -n \"$serial\" ] && timeout 3 adb -s \"$serial\" shell true >/dev/null 2>&1; then\n  echo ADB=1\n  timeout 3 adb -s \"$serial\" shell dumpsys thermalservice | grep -m1 '^Thermal Status:' | sed 's/Thermal Status: */THERMAL=/' || true\n else echo ADB=0; fi\nelse echo ADB=0; fi\nexit 0";
  TextView liveStatus,metricsLabel,thermalLabel;
  ProgressBar ramBar,storageBar,batteryBar;
  Sparkline graph;
@@ -356,10 +360,20 @@ public class MainActivity extends Activity {
  return b.toString();
  }
  void install(){try{run("(\n"+preparationCommand()+"\n)","Preparación inicial");}catch(IOException e){toast("No se pudieron leer los scripts");}}
- void startCommander(){try{run("if [ ! -f "+BASE+"/ready-v3 ] || [ ! -r "+BASE+"/start.sh ] || [ ! -r "+BASE+"/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js ]; then\n  echo 'Preparando Android Commander por primera vez...'\n  (\n"+preparationCommand()+"\n  ) || exit 1\nfi\nbash "+BASE+"/start.sh","Iniciar Android Commander");}catch(IOException e){toast("No se pudieron leer los scripts");}}
+ String ensurePreparation() throws IOException {return "if [ ! -f "+BASE+"/ready-v4 ] || [ ! -r "+BASE+"/start.sh ] || [ ! -r "+BASE+"/reconnect.sh ] || [ ! -r "+BASE+"/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js ]; then\n  (\n"+preparationCommand()+"\n  ) || exit 1\nfi\n";}
+ void startCommander(){startCommander(false);}
+ void startCommander(boolean recovery){try{run(ensurePreparation()+"bash "+BASE+"/start.sh"+(recovery?" --without-adb":""),"Iniciar Android Commander");}catch(IOException e){toast("No se pudieron leer los scripts");}}
+ void reconnectAdb(){try{run(ensurePreparation()+"bash "+BASE+"/reconnect.sh","Reconectar ADB");}catch(IOException e){toast("No se pudieron leer los scripts");}}
  void stopCommander(){run("if [ -r "+BASE+"/stop.sh ]; then bash "+BASE+"/stop.sh; else echo 'No hay una sesión iniciada desde esta APK. Si usas el widget anterior, cierra RDC desde la notificación de Termux.'; fi","Detener Android Commander");}
  void diagnostic(String action,String label){run("if [ -r "+BASE+"/toolkit.sh ]; then bash "+BASE+"/toolkit.sh "+action+"; else echo 'Abre Preparar y pulsa Preparar automáticamente antes de ejecutar el diagnóstico.'; fi",label);}
- void portDialog(boolean pair){EditText e=new EditText(this);e.setInputType(2);e.setHint(tr("Puerto de ")+(pair?"vinculación":"conexión"));new AlertDialog.Builder(this).setTitle(pair?"Vincular ADB":"Conectar ADB").setMessage(pair?"Usa el puerto del diálogo de vinculación. El código se introduce en Termux; mantenlo abierto en pantalla dividida.":"Usa el puerto de la pantalla principal de depuración inalámbrica.").setView(e).setPositiveButton(tr("Continuar"),(d,w)->{try{int port=Integer.parseInt(e.getText().toString());if(port<1||port>65535)throw new Exception();String cmd=pair?"adb pair 127.0.0.1:"+port:"adb connect 127.0.0.1:"+port+"; adb devices";run(cmd,pair?"Vinculación ADB":"Conexión ADB");}catch(Exception ex){toast("Puerto no válido");}}).setNegativeButton(tr("Cancelar"),null).show();}
+ void portDialog(boolean pair){
+ EditText e=new EditText(this);e.setSingleLine(true);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);e.setHint("12345 / 192.168.1.2:12345");
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tr(pair?"Vincular ADB":"Conectar ADB")).setMessage(tr(pair?"Abre el diálogo de vinculación en Android. Introduce el puerto que va después de los dos puntos de la dirección IP, NO el código de seis cifras. Mantén ese diálogo abierto y escribe el código solo cuando Termux lo pida.":"Introduce el puerto de la pantalla principal de depuración inalámbrica, no el del diálogo de vinculación.")).setView(e).setPositiveButton(tr("Continuar"),null).setNegativeButton(tr("Cancelar"),null).create();
+ dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String input=e.getText().toString().trim();int port=AdbPort.parse(input);if(port<0){e.setError(tr(AdbPort.looksLikeCode(input)?"Eso parece el código de vinculación, no el puerto.":"Puerto no válido. Usa un número del 1 al 65535 o una dirección IP con puerto."));return;}
+ if(!installed()){toast("Instala Termux primero");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){toast("Concede RUN_COMMAND primero");return;}
+ String cmd=pair?"adb pair 127.0.0.1:"+port:"adb connect 127.0.0.1:"+port+"; adb devices; if timeout 4 adb -s 127.0.0.1:"+port+" shell true >/dev/null 2>&1; then echo 'ADB conectado y autorizado.'; else echo 'ADB no conectado o no autorizado. Comprueba el puerto y la vinculación.'; false; fi";
+ dialog.dismiss();run(cmd,pair?"Vinculación ADB":"Conexión ADB");});
+ }
  void run(String cmd,String label){if(!installed()){toast("Instala Termux primero");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){toast("Concede RUN_COMMAND primero");return;}
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
  i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc",cmd+"\nr=$?; echo; echo \"Resultado: $r\"; read -r -p 'Pulsa Intro para cerrar.' _; exit \"$r\""});

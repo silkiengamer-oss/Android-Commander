@@ -69,3 +69,9 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - Fresh installation and upgrade from 0.9.2: auto check enabled by default. Launch with network, verify official repo, last successful check and no prompt for older APKs. Reopen and verify throttling.
 - Disable auto checks; manual check still works. Switch channel and restore official channel. Test no network, later retry, newer published beta, dismiss prompt, manual download, and Android installer approval.
 - Test an update result arriving while the activity is paused, and ensure download does not start without explicit consent. No draft or unsigned artifact should be offered.
+
+## 0.9.4 ADB recovery acceptance
+- Enter a six-digit code instead of a port: dialog remains open with specific guidance. Test IP:port, whitespace, invalid port and Cancel.
+- Test pairing with the current port and code, and verify a failed manual connection returns nonzero. Verify reconnect succeeds only when the authorized local shell responds.
+- Verify ordinary start fails on disconnected ADB; recovery start requires explicit confirmation, leaves ADB authorization unchanged, and can be stopped normally.
+- Upgrade from 0.9.3: old scripts replaced on first preparation/start/reconnect, pairing keys and RDC account unchanged. Run all four pure Java tests.

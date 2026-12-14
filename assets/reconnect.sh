@@ -16,7 +16,8 @@ save_ready() {
   done < <(adb devices | awk '$1 ~ /^127[.]0[.]0[.]1:[0-9]+$/ && $2=="offline" {print $1}')
   return 0
 }
-adb start-server >/dev/null 2>&1
+if ! command -v adb >/dev/null; then echo 'ADB no instalado. Ejecuta Preparar automáticamente.'; exit 2; fi
+if ! adb start-server >/dev/null 2>&1; then echo 'No se pudo iniciar el servidor ADB.'; exit 2; fi
 serial=$(local_ready)
 if [[ -n "$serial" ]]; then save_ready "$serial"; exit 0; fi
 port=$(cat "$cache" 2>/dev/null || true)
@@ -34,4 +35,6 @@ if [[ "$port" =~ ^[0-9]{1,5}$ ]]; then
     sleep 1
   done
 fi
+echo 'No hay una conexión ADB autorizada. Comprueba Wi-Fi y Depuración inalámbrica.'
+echo 'Si el puerto es correcto pero Android rechaza la conexión, vuelve a vincular con un código y puerto NUEVOS de la misma ventana.'
 exit 1
