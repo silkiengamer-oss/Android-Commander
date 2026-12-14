@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),dp(10),dp(20),dp(10));root.addView(bar);
  ImageView logo=new ImageView(this);logo.setImageResource(getResources().getIdentifier("ic_brand","drawable",getPackageName()));logo.setContentDescription("Android Commander");bar.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
  TextView brand=new TextView(this);brand.setText("Android Commander");brand.setTextColor(FG);brand.setTextSize(19);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setPadding(dp(12),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
- TextView version=new TextView(this);version.setText("BETA 0.9.4");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
+ TextView version=new TextView(this);version.setText("BETA 0.9.5");version.setTextSize(10);version.setTextColor(ACC);version.setTypeface(Typeface.DEFAULT,Typeface.BOLD);bar.addView(version);
  scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(6),dp(18),dp(20));scroll.addView(page);
  LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(12),dp(8),dp(12),0);root.addView(nav);setContentView(root);
@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
  int tab=0; Button[] tabs=new Button[4]; LinearLayout content; TextView batteryStatus;
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  GradientDrawable shape(int fill,int stroke,int r){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(r));d.setStroke(dp(1),stroke);return d;}
- void render(){page.removeAllViews();content=page;status=null;batteryStatus=null;liveStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;autoUpdateStatus=null;
+ void render(){page.removeAllViews();content=page;status=null;batteryStatus=null;liveStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;autoUpdateStatus=null;connectionAdvice=null;connectionDetails=null;connectionAction=null;
  for(int i=0;i<tabs.length;i++){tabs[i].setTextColor(i==tab?BG:MUTED);tabs[i].setBackground(shape(i==tab?ACC:PANEL,i==tab?ACC:LINE,12));}
  if(tab==0)home();else if(tab==1)prepare();else if(tab==2)diagnostics();else preferences();refreshStatus();}
  void navigate(int target){tab=target;render();scroll.scrollTo(0,0);if(tab==0||tab==1||tab==2)requestProbe(false);}
@@ -122,7 +122,64 @@ public class MainActivity extends Activity {
  card("PASO 06","Listo para conectar","Vuelve a Inicio y pulsa Iniciar Android Commander. Si RDC solicita verificar la cuenta, completa la autorización en el navegador.");
  primary("Volver a Inicio",()->{tab=0;render();});
  }
+ TextView connectionAdvice,connectionDetails;
+ Button connectionAction;
+ ConnectionHealth.State connectionHealth(){
+  boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED;
+  android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
+  return ConnectionHealth.assess(termux,permission,known,ProbeState.flag(out,"PREP"),ProbeState.flag(out,"RDC"),ProbeState.flag(out,"ADB"));
+ }
+ String connectionTitle(ConnectionHealth.State state){
+  switch(state){
+   case NO_TERMUX:return "Falta Termux";
+   case NO_PERMISSION:return "Falta autorización de Termux";
+   case UNKNOWN:return "Estado todavía sin comprobar";
+   case NEED_SETUP:return "Preparación pendiente";
+   case NO_ADB:return "ADB desconectado";
+   case RDC_ONLY:return "RDC activo sin conexión ADB";
+   case ADB_ONLY:return "ADB conectado; RDC no confirmado";
+   default:return "RDC local y ADB activos";
+  }
+ }
+ String connectionHint(ConnectionHealth.State state){
+  switch(state){
+   case NO_TERMUX:return "Instala Termux desde la guía de preparación.";
+   case NO_PERMISSION:return "Revisa la integración y concede RUN_COMMAND si deseas utilizarla.";
+   case UNKNOWN:return "Solicita una lectura nueva. Una lectura antigua no confirma una conexión.";
+   case NEED_SETUP:return "Revisa los componentes y los scripts de esta versión.";
+   case NO_ADB:case RDC_ONLY:return "Comprueba Wi-Fi y depuración inalámbrica. Si el puerto correcto falla, vuelve a vincular con los datos actuales.";
+   case ADB_ONLY:return "Puedes iniciar la sesión RDC desde Inicio. No se iniciará automáticamente.";
+   default:return "Los procesos locales responden. La disponibilidad del servidor remoto debe comprobarse por separado.";
+  }
+ }
+ String connectionActionLabel(ConnectionHealth.State state){
+  switch(state){
+   case NO_TERMUX:case NO_PERMISSION:case NEED_SETUP:return "Revisar preparación";
+   case NO_ADB:case RDC_ONLY:return "Reconectar ADB";
+   case ADB_ONLY:return "Volver a Inicio";
+   default:return "Actualizar estado";
+  }
+ }
+ void connectionHelp(){
+  card("CENTRO DE AYUDA","Estado y recuperación","Detecta el siguiente paso sin borrar datos ni cambiar permisos automáticamente.");
+  connectionAdvice=text("",17,ACC,true);connectionDetails=text("",14,FG,false);
+  connectionAction=new Button(this);connectionAction.setAllCaps(false);connectionAction.setTextColor(BG);connectionAction.setBackground(shape(ACC,ACC,12));connectionAction.setMinHeight(dp(48));content.addView(connectionAction,new LinearLayout.LayoutParams(-1,-2));connectionAction.setOnClickListener(v->{switch(connectionHealth()){case NO_TERMUX:case NO_PERMISSION:case NEED_SETUP:navigate(1);break;case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:navigate(0);break;default:requestProbe(true);}});
+  button("Actualizar estado",()->requestProbe(true));
+  button("Copiar resumen de diagnóstico",()->copyConnectionReport());
+  text("El resumen no incluye códigos de vinculación, direcciones IP, credenciales ni registros privados.",12,MUTED,false);
+  refreshConnectionHelp();
+ }
+ void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state)));connectionAction.setText(tr(connectionActionLabel(state)));}
+ void copyConnectionReport(){
+  android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
+  boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED,battery=false;
+  try{battery=termux&&getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}
+  String version="0.9.5-beta";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
+  String report="Android Commander "+version+"\nAndroid "+android.os.Build.VERSION.RELEASE+" · "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+"\n"+checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,termux)+"\n"+checkLine("Integración y scripts",ProbeState.flag(out,"PREP")==1,known)+"\n"+checkLine("ADB autorizado y conectado",ProbeState.flag(out,"ADB")==1,known)+"\n"+tr(connectionTitle(connectionHealth()))+"\n"+tr(connectionHint(connectionHealth()));
+  ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Android Commander diagnostic",report));toast("Resumen copiado");
+ }
  void diagnostics(){
+ connectionHelp();
  card("PANEL EN VIVO","Tu dispositivo en cifras","Métricas locales; se actualizan solo mientras esta pantalla está visible si activas el interruptor.");
  metricsLabel=text("",16,FG,true);batteryBar=meter("Batería");ramBar=meter("RAM utilizada");storageBar=meter("Datos utilizados");
  text("Historial de temperatura de batería · escala dinámica",12,MUTED,false);graph=new Sparkline();content.addView(graph,new LinearLayout.LayoutParams(-1,dp(96)));
@@ -175,7 +232,7 @@ public class MainActivity extends Activity {
  void invalidateProbe(){telemetry().edit().remove("requested").remove("completed").remove("received").remove("output").remove("exit").apply();requestId=0;lastRequest=0;SessionNotice.cancel(this);}
  boolean probeKnown(android.content.SharedPreferences p){return installed()&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED&&ProbeState.fresh(p.getString("output",""),p.getInt("exit",-1),p.getLong("requested",0),p.getLong("completed",0),p.getLong("received",0),System.currentTimeMillis());}
  void showProbe(){
- refreshChecklist();if(liveStatus==null&&thermalLabel==null)return;
+ refreshChecklist();refreshConnectionHelp();if(liveStatus==null&&thermalLabel==null)return;
  android.content.SharedPreferences p=telemetry();long received=p.getLong("received",0),done=p.getLong("completed",0);
  String out=p.getString("output","");
  boolean valid=probeKnown(p);

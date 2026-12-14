@@ -1,3 +1,9 @@
+# 0.9.5-beta — unreleased / en desarrollo
+
+- Connection help center with eight locally derived states, specific recovery guidance and a context-sensitive action.
+- Copy a minimal diagnostic summary with app, OS, manufacturer and verified check states; no pairing codes, IPs, credentials or private logs.
+- Do not infer remote server availability from local process status. Add connection state tests.
+
 # 0.9.4-beta — unreleased / en desarrollo
 
 - Clarify pairing port vs six-digit code; accept IPv4:port text while connecting only to loopback. Keep the dialog open on invalid input.

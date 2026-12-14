@@ -258,6 +258,27 @@ WORDS.put("Abre el diálogo de vinculación en Android. Introduce el puerto que 
 WORDS.put("Introduce el puerto de la pantalla principal de depuración inalámbrica, no el del diálogo de vinculación.","Enter the port on the main wireless debugging screen, not the pairing dialog.");
 WORDS.put("Eso parece el código de vinculación, no el puerto.","That looks like the pairing code, not the port.");
 WORDS.put("Puerto no válido. Usa un número del 1 al 65535 o una dirección IP con puerto.","Invalid port. Use a number from 1 to 65535 or an IP address with a port.");
+WORDS.put("CENTRO DE AYUDA","HELP CENTER");
+WORDS.put("Estado y recuperación","Status and recovery");
+WORDS.put("Detecta el siguiente paso sin borrar datos ni cambiar permisos automáticamente.","Identify the next step without deleting data or changing permissions automatically.");
+WORDS.put("Falta Termux","Termux is missing");
+WORDS.put("Falta autorización de Termux","Termux authorization is missing");
+WORDS.put("Estado todavía sin comprobar","Status not yet checked");
+WORDS.put("Preparación pendiente","Setup pending");
+WORDS.put("ADB desconectado","ADB disconnected");
+WORDS.put("RDC activo sin conexión ADB","RDC running without ADB connection");
+WORDS.put("ADB conectado; RDC no confirmado","ADB connected; RDC not confirmed");
+WORDS.put("RDC local y ADB activos","Local RDC and ADB active");
+WORDS.put("Instala Termux desde la guía de preparación.","Install Termux from the setup guide.");
+WORDS.put("Revisa la integración y concede RUN_COMMAND si deseas utilizarla.","Review integration and grant RUN_COMMAND if you want to use it.");
+WORDS.put("Solicita una lectura nueva. Una lectura antigua no confirma una conexión.","Request a fresh reading. An old reading does not confirm a connection.");
+WORDS.put("Revisa los componentes y los scripts de esta versión.","Review this version's components and scripts.");
+WORDS.put("Comprueba Wi-Fi y depuración inalámbrica. Si el puerto correcto falla, vuelve a vincular con los datos actuales.","Check Wi-Fi and wireless debugging. If the correct port fails, pair again with the current details.");
+WORDS.put("Puedes iniciar la sesión RDC desde Inicio. No se iniciará automáticamente.","You can start an RDC session from Home. It will not start automatically.");
+WORDS.put("Los procesos locales responden. La disponibilidad del servidor remoto debe comprobarse por separado.","Local processes respond. Remote server availability must be checked separately.");
+WORDS.put("Copiar resumen de diagnóstico","Copy diagnostic summary");
+WORDS.put("El resumen no incluye códigos de vinculación, direcciones IP, credenciales ni registros privados.","The summary excludes pairing codes, IP addresses, credentials and private logs.");
+WORDS.put("Resumen copiado","Summary copied");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

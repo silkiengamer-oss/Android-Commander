@@ -75,3 +75,8 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - Test pairing with the current port and code, and verify a failed manual connection returns nonzero. Verify reconnect succeeds only when the authorized local shell responds.
 - Verify ordinary start fails on disconnected ADB; recovery start requires explicit confirmation, leaves ADB authorization unchanged, and can be stopped normally.
 - Upgrade from 0.9.3: old scripts replaced on first preparation/start/reconnect, pairing keys and RDC account unchanged. Run all four pure Java tests.
+
+## 0.9.5 connection help acceptance
+- Run ConnectionHealthTest and all previous tests.
+- Open Diagnostics with Termux absent, denied permission, stale/invalid telemetry, missing preparation, ADB disconnected, RDC-only, ADB-only, and both local checks passing; verify matching guidance and action.
+- Copy diagnostic summary and verify it contains no addresses, raw logs, keys or pairing codes. Check English and Spanish. Do not equate local readiness with cloud connectivity.
