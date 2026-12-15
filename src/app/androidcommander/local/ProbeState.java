@@ -15,4 +15,14 @@ final class ProbeState {
  static boolean fresh(String out,int exit,long requested,long completed,long received,long now){
   return exit==0&&requested>0&&requested==completed&&recent(received,now)&&complete(out);
  }
+ // A previous accepted result remains displayable during a refresh, for at most 30 seconds.
+ static boolean displayable(String out,int exit,long requested,long completed,long received,long now){
+  return exit==0&&completed>0&&requested>=completed&&recent(received,now)&&complete(out);
+ }
+ static boolean pending(long requested,long completed,long now){return requested>completed&&requested>0&&requested<=now&&now-requested<20000;}
+ static boolean canRequest(long requested,long completed,long now,boolean manual){
+  if(pending(requested,completed,now))return false;
+  return requested<=0||requested>now||now-requested>=(manual?3000:15000);
+ }
+ static boolean accept(long id,long requested,long completed,long now){return id>0&&id==requested&&pending(requested,completed,now);}
 }

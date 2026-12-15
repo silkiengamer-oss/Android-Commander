@@ -17,6 +17,28 @@ public class ProbeStateTest {
   check(!ProbeState.fresh(good,0,10,10,100,30100));
   check(!ProbeState.fresh(good,0,10,10,100,99));
   check(!ProbeState.fresh(good,0,0,0,100,200));
+  check(ProbeState.displayable(good,0,11,10,100,200));
+  check(!ProbeState.displayable(good,0,9,10,100,200));
+  check(!ProbeState.displayable(good,1,11,10,100,200));
+  check(!ProbeState.displayable(good,0,11,10,100,30100));
+  check(!ProbeState.displayable(good,0,0,0,100,200));
+  check(ProbeState.pending(1000,0,20999));
+  check(!ProbeState.pending(1000,0,21000));
+  check(!ProbeState.pending(1000,1000,2000));
+  check(!ProbeState.pending(1000,0,999));
+  check(ProbeState.canRequest(0,0,1000,false));
+  check(!ProbeState.canRequest(1000,0,17000,true));
+  check(ProbeState.canRequest(1000,0,21000,false));
+  check(!ProbeState.canRequest(1000,1000,3999,true));
+  check(ProbeState.canRequest(1000,1000,4000,true));
+  check(!ProbeState.canRequest(1000,1000,15999,false));
+  check(ProbeState.canRequest(1000,1000,16000,false));
+  check(ProbeState.canRequest(2000,2000,1000,false));
+  check(ProbeState.accept(1000,1000,0,2000));
+  check(!ProbeState.accept(1000,1000,1000,2000));
+  check(!ProbeState.accept(1000,2000,0,3000));
+  check(!ProbeState.accept(1000,1000,0,21000));
+  check(!ProbeState.accept(1000,1000,0,999));
   System.out.println("PROBE_STATE_TESTS_OK");
  }
 }

@@ -80,3 +80,12 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - Run ConnectionHealthTest and all previous tests.
 - Open Diagnostics with Termux absent, denied permission, stale/invalid telemetry, missing preparation, ADB disconnected, RDC-only, ADB-only, and both local checks passing; verify matching guidance and action.
 - Copy diagnostic summary and verify it contains no addresses, raw logs, keys or pairing codes. Check English and Spanish. Do not equate local readiness with cloud connectivity.
+
+## 0.9.6 dashboard and telemetry acceptance
+
+- Clean installation without Termux: Home displays missing Termux and unverified checks; the preparation action opens Setup.
+- With Termux authorized, test each connection state, and confirm the timestamp and pending label during refresh. Previous data expires after 30 seconds; command dispatch invalidates it immediately. Duplicate and late responses cannot overwrite a newer check.
+- Rapidly switch tabs, rotate, background/resume and tap refresh. At most one probe is pending for 20 seconds; no periodic probes in Settings, Setup or background. Live mode is off by default and retains the user's choice. No automatic remote start.
+- In portrait, landscape and split-screen, verify system bar insets, button labels and scroll; with system animations disabled, tabs transition without animation.
+- On Diagnostics, compare battery, memory, storage and display rate with Android settings. Chart shows a maximum of 45 timestamped readings, no duplicate samples or connecting lines across gaps, labelled temperature scale. Display Hz is not game FPS.
+- Confirm upgrades retain pairing and settings; run all six pure Java tests, full Android compile and physical-device acceptance before publication.

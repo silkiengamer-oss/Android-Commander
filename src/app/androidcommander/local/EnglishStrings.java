@@ -279,6 +279,26 @@ WORDS.put("Los procesos locales responden. La disponibilidad del servidor remoto
 WORDS.put("Copiar resumen de diagnóstico","Copy diagnostic summary");
 WORDS.put("El resumen no incluye códigos de vinculación, direcciones IP, credenciales ni registros privados.","The summary excludes pairing codes, IP addresses, credentials and private logs.");
 WORDS.put("Resumen copiado","Summary copied");
+WORDS.put("Conexión","Connection");
+WORDS.put("Preparación","Setup");
+WORDS.put("RDC (proceso local)","RDC (local process)");
+WORDS.put("Lista","Ready");
+WORDS.put("Pendiente","Pending");
+WORDS.put("Conectado","Connected");
+WORDS.put("Desconectado","Disconnected");
+WORDS.put("Activo localmente","Running locally");
+WORDS.put("Inactivo","Inactive");
+WORDS.put("Control de sesión","Session controls");
+WORDS.put("Preparación y ayuda","Setup and help");
+WORDS.put("Se cerrará la sesión RDC iniciada desde esta aplicación. Tu vinculación ADB no se borrará.","This closes the RDC session started by this app. Your ADB pairing will be preserved.");
+WORDS.put("Detener","Stop");
+WORDS.put("La disponibilidad remota debe comprobarse por separado. El acceso remoto nunca se inicia automáticamente.","Remote availability needs a separate check. Remote access never starts automatically.");
+WORDS.put("No hay una comprobación reciente","No recent check");
+WORDS.put("Frecuencia de pantalla: ","Display refresh rate: ");
+WORDS.put("No son FPS","Not FPS");
+WORDS.put("Temperatura de batería · últimas 45 muestras","Battery temperature · last 45 samples");
+WORDS.put("Historial de temperatura de batería","Battery temperature history");
+WORDS.put("Sin muestras","No samples");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

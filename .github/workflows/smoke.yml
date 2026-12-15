@@ -78,7 +78,8 @@ jobs:
           "$adb" shell uiautomator dump /data/local/tmp/ac-smoke.xml
           "$adb" pull /data/local/tmp/ac-smoke.xml build/smoke/ui.xml
           grep -q 'Android Commander' build/smoke/ui.xml
-          grep -q 'Termux no instalado' build/smoke/ui.xml
+          grep -q 'Falta Termux' build/smoke/ui.xml
+          grep -q 'Sin verificar' build/smoke/ui.xml
           echo "Clean install UI and missing-Termux warning verified."
       - name: Stop emulator
         if: always()

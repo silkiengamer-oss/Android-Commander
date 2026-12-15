@@ -1,3 +1,11 @@
+# 0.9.6-beta — unreleased / en desarrollo
+
+- Redesigned Home with individual preparation, ADB and local RDC checks, contextual actions and a timestamp; keep explicit start and stop controls.
+- Respect Android window insets and use brief reduced-motion-aware tab transitions, including split-screen layouts.
+- Keep the last accepted reading visible during polling (maximum 30 seconds), label refreshes, reject duplicate/expired results and prevent overlapping probes. Live mode persists but polls only in foreground on Home or Diagnostics.
+- Time-based bounded battery temperature history with labelled scale and gaps between samples, and display refresh rate clearly distinguished from game FPS.
+- Add polling lifecycle and metric history tests. No changes to permissions, pairing keys, credentials or automatic GitHub update defaults.
+
 # 0.9.5-beta — unreleased / en desarrollo
 
 - Connection help center with eight locally derived states, specific recovery guidance and a context-sensitive action.
