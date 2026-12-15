@@ -10,7 +10,8 @@ final class ProbeState {
   }
   return result;
  }
- static boolean complete(String out){return flag(out,"PREP")>=0&&flag(out,"RDC")>=0&&flag(out,"ADB")>=0;}
+ static boolean complete(String out){int adb=flag(out,"ADB"),tool=flag(out,"ADB_TOOL"),server=flag(out,"ADB_SERVER"),node=flag(out,"NODE_TOOL");
+  return flag(out,"PREP")>=0&&flag(out,"RDC")>=0&&adb>=0&&tool>=0&&server>=0&&node>=0&&adb<=server&&server<=tool;}
  static boolean recent(long received,long now){return received>0&&received<=now&&now-received<30000;}
  static boolean fresh(String out,int exit,long requested,long completed,long received,long now){
   return exit==0&&requested>0&&requested==completed&&recent(received,now)&&complete(out);

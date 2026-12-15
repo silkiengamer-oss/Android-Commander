@@ -27,6 +27,10 @@ jobs:
           bash -n build.sh
           for file in assets/*.sh; do bash -n "$file"; done
           node --check assets/find-port.js
+      - name: Test loopback discovery and mocked reconnection
+        run: |
+          node tests/FindPortTest.js
+          bash tests/reconnect-test.sh
       - name: Test pure Java helpers
         run: |
           mkdir -p build/tests

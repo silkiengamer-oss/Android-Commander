@@ -2,12 +2,12 @@
 
 Aplicación Android independiente y no oficial para acceder remotamente, con autorización, a tu propio teléfono mediante Termux, ADB inalámbrico y Desktop Commander Remote.
 
-**Estado:** beta experimental 0.8.0. Android 11 o superior. Probada en REDMAGIC con Android 16; faltan pruebas de instalación limpia y otros fabricantes.
+**Estado:** beta experimental 0.9.7 (en desarrollo). Android 11 o superior. Probada en REDMAGIC con Android 16; faltan pruebas de instalación limpia y otros fabricantes.
 
 [English](README.md) · [Seguridad](SECURITY.md) · [Compilación y publicación](RELEASE.md)
 
 ## Características
-Preparación guiada de Termux, instalación automática de dependencias, reconexión ADB, ayuda para accesos rápidos, inicio y parada de sesión, panel de diagnóstico, comprobaciones de conexión, español e inglés, avisos de estado y descarga de actualizaciones verificadas.
+Preparación guiada de Termux, instalación automática de dependencias, reconexión ADB, reparación independiente de ADB, ayuda para accesos rápidos, inicio y parada de sesión, panel de diagnóstico, comprobaciones de conexión, español e inglés, avisos de estado y descarga de actualizaciones verificadas.
 
 ## Instalación
 1. Descarga la APK firmada desde Releases cuando esté disponible.
@@ -20,7 +20,7 @@ Preparación guiada de Termux, instalación automática de dependencias, reconex
 Al terminar, detén la sesión y desactiva la depuración inalámbrica. Puedes revocar el dispositivo en https://mcp.desktopcommander.app/
 
 ## Limitaciones
-No requiere root, pero sí Termux. No evita las autorizaciones de Android. El indicador RDC verifica un proceso local, no la conexión al servidor. El acceso rápido alternativo abre los ajustes. No mide FPS nativos. Las actualizaciones necesitan un repositorio público configurado y todavía no se han probado extremo a extremo.
+No requiere root, pero sí Termux. No evita las autorizaciones de Android. El indicador RDC verifica un proceso local, no la conexión al servidor. El acceso rápido alternativo abre los ajustes. No mide FPS nativos. Las actualizaciones consultan por defecto el repositorio oficial de GitHub y todavía no se han probado extremo a extremo.
 
 ## Dependencias
 Node.js, ADB y Desktop Commander 0.3.4 se descargan desde sus propios canales y conservan sus licencias. No se incluyen sus binarios en la APK.

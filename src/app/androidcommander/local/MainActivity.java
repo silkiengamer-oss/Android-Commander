@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
  static final String ROOT="/data/data/com.termux/files";
  static final String BASE="$HOME/.android-commander-app";
  static final int BG=0xff0c141c, PANEL=0xff15232f, FG=0xffedf5f7, SUB=0xffa6bfc4, ACC=0xff5eead4;
- static final String VERSION="0.9.6-beta";
+ static final String VERSION="0.9.7-beta";
  LinearLayout page;
  ScrollView scroll;
  TextView setupProgress,setupNext;
@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
  interface Action {void run();}
  @Override public void onCreate(Bundle saved){
  super.onCreate(saved);
+ if(telemetry().getInt("schema",0)!=5){telemetry().edit().clear().putInt("schema",5).apply();SessionNotice.cancel(this);}
  live=getSharedPreferences("ui",MODE_PRIVATE).getBoolean("livePanel",false);
  if(saved!=null)tab=Math.max(0,Math.min(3,saved.getInt("tab",0)));
  getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
@@ -79,16 +80,16 @@ public class MainActivity extends Activity {
   homeHint.setText(tr(connectionHint(state)));
   homeFreshness.setText(probeCaption(p,known,pending));
   setLocalState(homePrep,known,ProbeState.flag(out,"PREP")==1,"Lista","Pendiente");
-  setLocalState(homeAdb,known,ProbeState.flag(out,"ADB")==1,"Conectado","Desconectado");
+  setLocalState(homeAdb,known,ProbeState.flag(out,"ADB")==1,"Conectado",ProbeState.flag(out,"ADB_TOOL")==0?"No disponible":ProbeState.flag(out,"ADB_SERVER")==0?"Servidor inaccesible":"Desconectado");
   setLocalState(homeRdc,known,ProbeState.flag(out,"RDC")==1,"Activo localmente","Inactivo");
   homeAction.setText(tr(homeActionLabel(state)));homeAction.setOnClickListener(v->homeAction(state));
   if(homeRefresh!=null)homeRefresh.setVisibility(state==ConnectionHealth.State.UNKNOWN?View.GONE:View.VISIBLE);
   if(homeStart!=null)homeStart.setVisibility(state==ConnectionHealth.State.ADB_ONLY?View.GONE:View.VISIBLE);
   if(homeStop!=null)homeStop.setVisibility(state==ConnectionHealth.State.READY?View.GONE:View.VISIBLE);
-  if(homeReconnect!=null)homeReconnect.setVisibility(state==ConnectionHealth.State.NO_ADB||state==ConnectionHealth.State.RDC_ONLY?View.GONE:View.VISIBLE);
+  if(homeReconnect!=null)homeReconnect.setVisibility(state==ConnectionHealth.State.NO_ADB||state==ConnectionHealth.State.RDC_ONLY||state==ConnectionHealth.State.ADB_SERVER_ERROR?View.GONE:View.VISIBLE);
  }
- String homeActionLabel(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NEED_SETUP:return "Revisar preparación";case NO_ADB:case RDC_ONLY:return "Reconectar ADB";case ADB_ONLY:return "Iniciar Android Commander";case READY:return "Detener mi sesión RDC";default:return "Actualizar estado";}}
- void homeAction(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NEED_SETUP:navigate(1);break;case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:confirmStart();break;case READY:confirmStop();break;default:requestProbe(true);}}
+ String homeActionLabel(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:return "Revisar preparación";case ADB_MISSING:return "Reparar solo ADB";case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:return "Reconectar ADB";case ADB_ONLY:return "Iniciar Android Commander";case READY:return "Detener mi sesión RDC";default:return "Actualizar estado";}}
+ void homeAction(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:confirmStart();break;case READY:confirmStop();break;default:requestProbe(true);}}
  void confirmStart(){new AlertDialog.Builder(this).setTitle(tr("Iniciar acceso remoto")).setMessage(tr("Si faltan componentes, se instalarán primero. La cuenta de RDC que autorices podrá ejecutar comandos y controlar tu Android vinculado. ¿Iniciar ahora?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander()).setNegativeButton(tr("Cancelar"),null).show();}
  void confirmStop(){new AlertDialog.Builder(this).setTitle(tr("Detener mi sesión RDC")).setMessage(tr("Se cerrará la sesión RDC iniciada desde esta aplicación. Tu vinculación ADB no se borrará.")).setPositiveButton(tr("Detener"),(d,w)->stopCommander()).setNegativeButton(tr("Cancelar"),null).show();}
  void home(){
@@ -142,6 +143,7 @@ public class MainActivity extends Activity {
  button("Abrir opciones de desarrollador",()->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
  button("Vincular ADB (primera vez)",()->portDialog(true));
  button("Conectar con puerto manual",()->portDialog(false));
+ button("Reparar solo ADB",()->confirmRepairAdb());
  button("Reconectar ADB",()->reconnectAdb());
  text("Tras vincular, utiliza el puerto de conexión de la pantalla principal, no el de vinculación. Los códigos no deben compartirse.",13,MUTED,false);
  card("PASO 05 · OPCIONAL","Depuración en un toque","Añade el interruptor de Android a tus ajustes rápidos para activar la depuración sin buscarla cada vez.");
@@ -162,13 +164,16 @@ public class MainActivity extends Activity {
  ConnectionHealth.State connectionHealth(){
   boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED;
   android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
-  return ConnectionHealth.assess(termux,permission,known,ProbeState.flag(out,"PREP"),ProbeState.flag(out,"RDC"),ProbeState.flag(out,"ADB"));
+  return ConnectionHealth.assess(termux,permission,known,ProbeState.flag(out,"PREP"),ProbeState.flag(out,"RDC"),ProbeState.flag(out,"ADB"),ProbeState.flag(out,"ADB_TOOL"),ProbeState.flag(out,"NODE_TOOL"),ProbeState.flag(out,"ADB_SERVER"));
  }
  String connectionTitle(ConnectionHealth.State state){
   switch(state){
    case NO_TERMUX:return "Falta Termux";
    case NO_PERMISSION:return "Falta autorización de Termux";
    case UNKNOWN:return "Estado todavía sin comprobar";
+   case ADB_MISSING:return "ADB no instalado o no operativo";
+   case NODE_MISSING:return "Falta Node.js o npm";
+   case ADB_SERVER_ERROR:return "El servidor ADB no responde";
    case NEED_SETUP:return "Preparación pendiente";
    case NO_ADB:return "ADB desconectado";
    case RDC_ONLY:return "RDC activo sin conexión ADB";
@@ -181,6 +186,9 @@ public class MainActivity extends Activity {
    case NO_TERMUX:return "Instala Termux desde la guía de preparación.";
    case NO_PERMISSION:return "Revisa la integración y concede RUN_COMMAND si deseas utilizarla.";
    case UNKNOWN:return "Solicita una lectura nueva. Una lectura antigua no confirma una conexión.";
+   case ADB_MISSING:return "Repara android-tools sin reinstalar RDC ni borrar la vinculación.";
+   case NODE_MISSING:return "Prepara Node.js y RDC desde la guía. Puedes reparar ADB por separado.";
+   case ADB_SERVER_ERROR:return "Reintenta la conexión. Si el servidor sigue sin responder, usa Reparar solo ADB.";
    case NEED_SETUP:return "Revisa los componentes y los scripts de esta versión.";
    case NO_ADB:case RDC_ONLY:return "Comprueba Wi-Fi y depuración inalámbrica. Si el puerto correcto falla, vuelve a vincular con los datos actuales.";
    case ADB_ONLY:return "Puedes iniciar la sesión RDC desde Inicio. No se iniciará automáticamente.";
@@ -189,8 +197,9 @@ public class MainActivity extends Activity {
  }
  String connectionActionLabel(ConnectionHealth.State state){
   switch(state){
-   case NO_TERMUX:case NO_PERMISSION:case NEED_SETUP:return "Revisar preparación";
-   case NO_ADB:case RDC_ONLY:return "Reconectar ADB";
+   case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:return "Revisar preparación";
+   case ADB_MISSING:return "Reparar solo ADB";
+   case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:return "Reconectar ADB";
    case ADB_ONLY:return "Volver a Inicio";
    default:return "Actualizar estado";
   }
@@ -198,19 +207,19 @@ public class MainActivity extends Activity {
  void connectionHelp(){
   card("CENTRO DE AYUDA","Estado y recuperación","Detecta el siguiente paso sin borrar datos ni cambiar permisos automáticamente.");
   connectionAdvice=text("",17,ACC,true);connectionDetails=text("",14,FG,false);
-  connectionAction=new Button(this);connectionAction.setAllCaps(false);connectionAction.setTextColor(BG);connectionAction.setBackground(shape(ACC,ACC,12));connectionAction.setMinHeight(dp(48));content.addView(connectionAction,new LinearLayout.LayoutParams(-1,-2));connectionAction.setOnClickListener(v->{switch(connectionHealth()){case NO_TERMUX:case NO_PERMISSION:case NEED_SETUP:navigate(1);break;case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:navigate(0);break;default:requestProbe(true);}});
+  connectionAction=new Button(this);connectionAction.setAllCaps(false);connectionAction.setTextColor(BG);connectionAction.setBackground(shape(ACC,ACC,12));connectionAction.setMinHeight(dp(48));content.addView(connectionAction,new LinearLayout.LayoutParams(-1,-2));
   button("Actualizar estado",()->requestProbe(true));
   button("Copiar resumen de diagnóstico",()->copyConnectionReport());
   text("El resumen no incluye códigos de vinculación, direcciones IP, credenciales ni registros privados.",12,MUTED,false);
   refreshConnectionHelp();
  }
- void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state))+"\n"+probeCaption(telemetry(),probeKnown(telemetry()),probePending(telemetry())));connectionAction.setText(tr(connectionActionLabel(state)));}
+ void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state))+"\n"+probeCaption(telemetry(),probeKnown(telemetry()),probePending(telemetry())));connectionAction.setText(tr(connectionActionLabel(state)));connectionAction.setOnClickListener(v->{switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:navigate(0);break;default:requestProbe(true);}});}
  void copyConnectionReport(){
   android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
   boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED,battery=false;
   try{battery=termux&&getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}
   String version=VERSION;try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  String report="Android Commander "+version+"\n"+probeCaption(p,known,probePending(p))+"\nAndroid "+android.os.Build.VERSION.RELEASE+" · "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+"\n"+checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,termux)+"\n"+checkLine("Integración y scripts",ProbeState.flag(out,"PREP")==1,known)+"\n"+checkLine("ADB autorizado y conectado",ProbeState.flag(out,"ADB")==1,known)+"\n"+tr(connectionTitle(connectionHealth()))+"\n"+tr(connectionHint(connectionHealth()));
+  String report="Android Commander "+version+"\n"+probeCaption(p,known,probePending(p))+"\nAndroid "+android.os.Build.VERSION.RELEASE+" · "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+"\n"+checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,termux)+"\n"+checkLine("Integración y scripts",ProbeState.flag(out,"PREP")==1,known)+"\n"+checkLine("ADB operativo",ProbeState.flag(out,"ADB_TOOL")==1,known)+"\n"+checkLine("Servidor ADB accesible",ProbeState.flag(out,"ADB_SERVER")==1,known)+"\n"+checkLine("Node.js y npm",ProbeState.flag(out,"NODE_TOOL")==1,known)+"\n"+checkLine("ADB autorizado y conectado",ProbeState.flag(out,"ADB")==1,known)+"\n"+tr(connectionTitle(connectionHealth()))+"\n"+tr(connectionHint(connectionHealth()));
   ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Android Commander diagnostic",report));toast("Resumen copiado");
  }
  void diagnostics(){
@@ -227,6 +236,7 @@ public class MainActivity extends Activity {
  card("AYUDA","¿No conecta?","Comprueba la depuración inalámbrica, la conexión Wi-Fi y los ajustes de segundo plano. Revisa la notificación de Termux.");
  button("Revisar preparación",()->navigate(1));
  button("Reconectar ADB",()->reconnectAdb());
+ button("Reparar solo ADB",()->confirmRepairAdb());
  button("Iniciar RDC sin ADB",()->new AlertDialog.Builder(this).setTitle(tr("Iniciar RDC sin ADB")).setMessage(tr("Modo de recuperación: la cuenta de RDC que autorices tendrá acceso a los archivos y comandos disponibles en Termux. No concede permisos ADB ni permite omitir la vinculación de Android. ¿Iniciar esta sesión?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander(true)).setNegativeButton(tr("Cancelar"),null).show());
  button("Reparar componentes",()->new AlertDialog.Builder(this).setTitle(tr("Reparar instalación")).setMessage(tr("Comprueba y reinstala los componentes necesarios sin borrar la vinculación ADB ni las credenciales. No inicia RDC.")).setPositiveButton(tr("Reparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show());
  button("Abrir Termux",()->openTermux());
@@ -241,7 +251,7 @@ public class MainActivity extends Activity {
  }catch(Exception e){toast("Abre el panel de ajustes rápidos, pulsa Editar y añade Ajustes ADB.");}
  }else toast("Abre el panel de ajustes rápidos, pulsa Editar y añade Ajustes ADB.");
  }
- static final String PROBE="base=\"$HOME/.android-commander-app\"\nif [ -f \"$base/ready-v4\" ] && [ -r \"$base/start.sh\" ] && [ -r \"$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js\" ]; then echo PREP=1; else echo PREP=0; fi\np=$(cat \"$base/rdc.pid\" 2>/dev/null || true)\nif [[ \"$p\" =~ ^[0-9]+$ ]] && kill -0 \"$p\" 2>/dev/null && tr '\\0' '\\n' < \"/proc/$p/cmdline\" | grep -Fxq \"$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js\"; then echo RDC=1; else echo RDC=0; fi\nif command -v adb >/dev/null; then\n serial=$(timeout 3 adb devices | awk '$1 ~ /^127[.]0[.]0[.]1:[0-9]+$/ && $2==\"device\"{print $1;exit}')\n if [ -n \"$serial\" ] && timeout 3 adb -s \"$serial\" shell true >/dev/null 2>&1; then\n  echo ADB=1\n  timeout 3 adb -s \"$serial\" shell dumpsys thermalservice | grep -m1 '^Thermal Status:' | sed 's/Thermal Status: */THERMAL=/' || true\n else echo ADB=0; fi\nelse echo ADB=0; fi\nexit 0";
+
  TextView metricsLabel,thermalLabel;
  ProgressBar ramBar,storageBar,batteryBar;
  Sparkline graph;
@@ -258,10 +268,11 @@ public class MainActivity extends Activity {
  if(!installed()||checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){if(manual)toast("Primero autoriza Termux en Preparar.");return;}
  android.content.SharedPreferences p=telemetry();long now=System.currentTimeMillis();
  if(!ProbeState.canRequest(p.getLong("requested",0),p.getLong("completed",0),now,manual)){if(manual)toast("Consultando Termux…");return;}
+ String probe;try{probe=asset("adb-common.sh")+"\n"+asset("probe.sh");}catch(IOException e){if(manual)toast("No se pudieron leer los scripts");return;}
  p.edit().putLong("requested",now).apply();
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
  i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");
- i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc",PROBE});
+ i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc",probe});
  i.putExtra("com.termux.RUN_COMMAND_WORKDIR",ROOT+"/home");i.putExtra("com.termux.RUN_COMMAND_BACKGROUND",true);
  Intent result=new Intent(this,StatusResultReceiver.class).setAction("app.androidcommander.local.STATUS_RESULT").putExtra("request",now);
  int flags=android.app.PendingIntent.FLAG_ONE_SHOT|(android.os.Build.VERSION.SDK_INT>=31?android.app.PendingIntent.FLAG_MUTABLE:0);
@@ -335,9 +346,9 @@ public class MainActivity extends Activity {
  checklist.setText(line);
  boolean prep=known&&ProbeState.flag(out,"PREP")==1,adb=known&&ProbeState.flag(out,"ADB")==1;int count=(termux?1:0)+(permission?1:0)+(battery?1:0)+(prep?1:0)+(adb?1:0);
  if(setupBar!=null)setupBar.setProgress(count);if(setupProgress!=null)setupProgress.setText(count+" / 5 · "+tr("Comprobaciones correctas"));
- if(setupNext!=null)setupNext.setText(tr("Siguiente paso: ")+tr(!termux?"Instalar Termux":!permission?"Autorizar Termux":!battery?"Revisar batería":!known?"Consultar estado":!prep?"Preparar componentes":!adb?"Vincular o conectar ADB":"Volver a Inicio"));
+ if(setupNext!=null)setupNext.setText(tr("Siguiente paso: ")+tr(!termux?"Instalar Termux":!permission?"Autorizar Termux":!battery?"Revisar batería":!known?"Consultar estado":ProbeState.flag(out,"ADB_TOOL")==0?"Reparar solo ADB":!prep?"Preparar componentes":!adb?"Vincular o conectar ADB":"Volver a Inicio"));
  }
- void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=probeKnown(p);if(!known){requestProbe(true);return;}if(ProbeState.flag(out,"PREP")!=1){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(ProbeState.flag(out,"ADB")!=1){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
+ void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=probeKnown(p);if(!known){requestProbe(true);return;}if(ProbeState.flag(out,"ADB_TOOL")==0){confirmRepairAdb();return;}if(ProbeState.flag(out,"PREP")!=1){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(ProbeState.flag(out,"ADB")!=1){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
  String checkLine(String name,boolean ok,boolean known){return (known?(ok?"✓ ":"! "):"– ")+tr(name)+" · "+tr(known?(ok?"Correcto":"Revisar"):"Sin verificar");}
  boolean updateBusy=false,manualRequested=false;
  TextView autoUpdateStatus;
@@ -445,32 +456,39 @@ public class MainActivity extends Activity {
  String cmd="mkdir -p ~/.termux; touch ~/.termux/termux.properties; cp -n ~/.termux/termux.properties ~/.termux/termux.properties.ac-backup; sed -i '/^[[:space:]]*allow-external-apps[[:space:]]*=/d' ~/.termux/termux.properties; printf '\\nallow-external-apps = true\\n' >> ~/.termux/termux.properties; termux-reload-settings; echo 'Android Commander: integración habilitada'";
  ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Configuración Termux",cmd));openTermux();toast("Mantén pulsado en Termux, pega y pulsa Intro.");}
  String asset(String name)throws IOException{try(InputStream in=getAssets().open(name);ByteArrayOutputStream o=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)o.write(b,0,n);return o.toString("UTF-8");}}
- String preparationCommand() throws IOException {
- StringBuilder b=new StringBuilder("umask 077\nmkdir -p "+BASE+" || exit 1\n");
- for(String name:new String[]{"start.sh","stop.sh","find-port.js","reconnect.sh","toolkit.sh","setup.sh"}){
- b.append("cat > ").append(BASE).append("/").append(name).append(" <<'AC_ASSET_END'\n").append(asset(name)).append("\nAC_ASSET_END\n");
+ String preparationCommand(String mode) throws IOException {
+ StringBuilder b=new StringBuilder("set -e\numask 077\nmkdir -p "+BASE+"\n");
+ for(String name:new String[]{"start.sh","stop.sh","find-port.js","reconnect.sh","toolkit.sh","setup.sh","adb-common.sh","probe.sh"}){
+ b.append("tmp=$(mktemp ").append(BASE).append("/").append(name).append(".XXXXXX)\ncat > \"$tmp\" <<'AC_ASSET_END'\n").append(asset(name)).append("\nAC_ASSET_END\nchmod 700 \"$tmp\"\nmv -f \"$tmp\" ").append(BASE).append("/").append(name).append("\n");
  }
- b.append("chmod 700 "+BASE+"/*.sh || exit 1\nbash "+BASE+"/setup.sh");
+ b.append("bash "+BASE+"/setup.sh").append(mode.isEmpty()?"":" "+mode);
  return b.toString();
  }
- void install(){try{run("(\n"+preparationCommand()+"\n)","Preparación inicial");}catch(IOException e){toast("No se pudieron leer los scripts");}}
- String ensurePreparation() throws IOException {return "if [ ! -f "+BASE+"/ready-v4 ] || [ ! -r "+BASE+"/start.sh ] || [ ! -r "+BASE+"/reconnect.sh ] || [ ! -r "+BASE+"/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js ]; then\n  (\n"+preparationCommand()+"\n  ) || exit 1\nfi\n";}
+ void install(){prepareMode("","Preparación inicial");}
+ void prepareMode(String mode,String label){try{run("(\n"+preparationCommand(mode)+"\n)",label);}catch(IOException e){toast("No se pudieron leer los scripts");}}
+ void confirmRepairAdb(){new AlertDialog.Builder(this).setTitle(tr("Reparar solo ADB")).setMessage(tr("Revisa android-tools y los scripts de conexión. Puede descargar componentes; no reinstala RDC ni elimina tus claves ADB.")).setPositiveButton(tr("Reparar"),(d,w)->prepareMode("--adb-only","Reparar solo ADB")).setNegativeButton(tr("Cancelar"),null).show();}
+ String ensurePreparation(String mode) throws IOException {
+ String check="[ -r "+BASE+"/start.sh ] && [ -r "+BASE+"/reconnect.sh ] && [ -r "+BASE+"/adb-common.sh ] && command -v flock >/dev/null";
+ if(!mode.equals("--without-adb"))check+=" && [ -f "+BASE+"/ready-adb-v5 ] && command -v adb >/dev/null && timeout 3 adb version >/dev/null 2>&1";
+ if(!mode.equals("--adb-only"))check+=" && [ -f "+BASE+"/ready-rdc-v5 ] && command -v node >/dev/null && command -v npm >/dev/null && [ -r "+BASE+"/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js ]";
+ return "if ! ( "+check+" ); then\n  (\n"+preparationCommand(mode)+"\n  ) || exit 1\nfi\n";
+ }
  void startCommander(){startCommander(false);}
- void startCommander(boolean recovery){try{run(ensurePreparation()+"bash "+BASE+"/start.sh"+(recovery?" --without-adb":""),"Iniciar Android Commander");}catch(IOException e){toast("No se pudieron leer los scripts");}}
- void reconnectAdb(){try{run(ensurePreparation()+"bash "+BASE+"/reconnect.sh","Reconectar ADB");}catch(IOException e){toast("No se pudieron leer los scripts");}}
+ void startCommander(boolean recovery){try{run(ensurePreparation(recovery?"--without-adb":"")+"bash "+BASE+"/start.sh"+(recovery?" --without-adb":""),"Iniciar Android Commander");}catch(IOException e){toast("No se pudieron leer los scripts");}}
+ void reconnectAdb(){connectAdb(0);}
+ void connectAdb(int port){try{run(ensurePreparation("--adb-only")+"bash "+BASE+"/reconnect.sh"+(port>0?" --port "+port:""),"Reconectar ADB");}catch(IOException e){toast("No se pudieron leer los scripts");}}
  void stopCommander(){run("if [ -r "+BASE+"/stop.sh ]; then bash "+BASE+"/stop.sh; else echo 'No hay una sesión iniciada desde esta APK. Si usas el widget anterior, cierra RDC desde la notificación de Termux.'; fi","Detener Android Commander");}
- void diagnostic(String action,String label){run("if [ -r "+BASE+"/toolkit.sh ]; then bash "+BASE+"/toolkit.sh "+action+"; else echo 'Abre Preparar y pulsa Preparar automáticamente antes de ejecutar el diagnóstico.'; fi",label);}
+ void diagnostic(String action,String label){try{run(ensurePreparation("--adb-only")+"bash "+BASE+"/toolkit.sh "+action,label);}catch(IOException e){toast("No se pudieron leer los scripts");}}
  void portDialog(boolean pair){
  EditText e=new EditText(this);e.setSingleLine(true);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);e.setHint("12345 / 192.168.1.2:12345");
  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tr(pair?"Vincular ADB":"Conectar ADB")).setMessage(tr(pair?"Abre el diálogo de vinculación en Android. Introduce el puerto que va después de los dos puntos de la dirección IP, NO el código de seis cifras. Mantén ese diálogo abierto y escribe el código solo cuando Termux lo pida.":"Introduce el puerto de la pantalla principal de depuración inalámbrica, no el del diálogo de vinculación.")).setView(e).setPositiveButton(tr("Continuar"),null).setNegativeButton(tr("Cancelar"),null).create();
  dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String input=e.getText().toString().trim();int port=AdbPort.parse(input);if(port<0){e.setError(tr(AdbPort.looksLikeCode(input)?"Eso parece el código de vinculación, no el puerto.":"Puerto no válido. Usa un número del 1 al 65535 o una dirección IP con puerto."));return;}
  if(!installed()){toast("Instala Termux primero");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){toast("Concede RUN_COMMAND primero");return;}
- String cmd=pair?"adb pair 127.0.0.1:"+port:"adb connect 127.0.0.1:"+port+"; adb devices; if timeout 4 adb -s 127.0.0.1:"+port+" shell true >/dev/null 2>&1; then echo 'ADB conectado y autorizado.'; else echo 'ADB no conectado o no autorizado. Comprueba el puerto y la vinculación.'; false; fi";
- dialog.dismiss();run(cmd,pair?"Vinculación ADB":"Conexión ADB");});
+ dialog.dismiss();if(pair)run("if command -v adb >/dev/null && timeout 3 adb version >/dev/null 2>&1; then adb pair 127.0.0.1:"+port+"; else echo 'ADB no instalado o no operativo. Usa Reparar solo ADB antes de abrir un nuevo diálogo de vinculación.'; false; fi","Vinculación ADB");else connectAdb(port);});
  }
  void run(String cmd,String label){if(!installed()){toast("Instala Termux primero");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){toast("Concede RUN_COMMAND primero");return;}
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
- i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc",cmd+"\nr=$?; echo; echo \"Resultado: $r\"; read -r -p 'Pulsa Intro para cerrar.' _; exit \"$r\""});
+ i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc","(\n"+cmd+"\n)\nr=$?; echo; echo \"Resultado: $r\"; read -r -p 'Pulsa Intro para cerrar.' _; exit \"$r\""});
  i.putExtra("com.termux.RUN_COMMAND_WORKDIR",ROOT+"/home");i.putExtra("com.termux.RUN_COMMAND_BACKGROUND",false);i.putExtra("com.termux.RUN_COMMAND_SESSION_ACTION","0");i.putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL",label);
  try{startService(i);invalidateProbe();toast("Orden enviada a Termux. Revisa su notificación si no se abre.");}catch(Exception ex){toast("Termux no aceptó la orden. Revisa los permisos y la integración.");}}
 }

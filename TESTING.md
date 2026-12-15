@@ -89,3 +89,12 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - In portrait, landscape and split-screen, verify system bar insets, button labels and scroll; with system animations disabled, tabs transition without animation.
 - On Diagnostics, compare battery, memory, storage and display rate with Android settings. Chart shows a maximum of 45 timestamped readings, no duplicate samples or connecting lines across gaps, labelled temperature scale. Display Hz is not game FPS.
 - Confirm upgrades retain pairing and settings; run all six pure Java tests, full Android compile and physical-device acceptance before publication.
+
+## 0.9.7 recovery acceptance
+
+- Run `node tests/FindPortTest.js` and `bash tests/reconnect-test.sh` (isolated mock executables, no real device or network). Also run all six pure Java suites.
+- On a real paired handset, toggle wireless debugging off/on and use Reconnect. Verify the last port is reused only if an authorized shell responds; when it changes, try own-device mDNS, local fallback, or the manually entered connection port. Do not enter the pairing port or code as a connection port.
+- Test missing or nonresponding ADB, inaccessible ADB server and missing Node.js separately. Repair ADB only and confirm RDC data, ADB keys and any unrelated transport remain unchanged.
+- Choose recovery mode without ADB and confirm Node/RDC preparation can complete without installing android-tools. Full start still requires an authorized ADB shell and explicit user approval.
+- While reconnect/start is running, repeat the action in another Termux session: the new request should report that one is already in progress. Stop the app-owned session normally and confirm subsequent starts work.
+- Simulate restrictive mDNS/network interface access: only confirmed local advertisements are used, and manual connection is always available. Device and manufacturer behaviour remains to be verified.

@@ -1,3 +1,11 @@
+# 0.9.7-beta — unreleased / en desarrollo
+
+- Distinguish missing/unusable ADB, missing Node.js/npm, failed ADB server and a disconnected or unverified Android connection. Show a targeted repair action.
+- Reconnect using verified local transports, the last confirmed port, local mDNS connect advertisements and a time-bounded loopback TLS fallback. Ignore pairing advertisements and remote IPs; manual mode verifies only the entered port.
+- Cache only a port with a responding authorized shell; refresh only the exact offline loopback transport. Serialize concurrent reconnect/start attempts without stopping the global ADB server or removing pairing keys.
+- Independent ADB-only and RDC-only preparation; recovery sessions no longer require ADB installation, and repairing ADB does not reinstall RDC. Bundled scripts are atomically refreshed with separate version markers.
+- Add isolated shell and JavaScript tests for reconnection, discovery, dependency failure and recovery. No new Android permissions or automatic remote start.
+
 # 0.9.6-beta — unreleased / en desarrollo
 
 - Redesigned Home with individual preparation, ADB and local RDC checks, contextual actions and a timestamp; keep explicit start and stop controls.

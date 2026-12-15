@@ -21,11 +21,13 @@ Android Commander Toolkit 1.0
 All operations are on the locally paired Android device only.
 HELP
 }
-serial=$(adb devices | awk '$1 ~ /^127[.]0[.]0[.]1:[0-9]+$/ && $2=="device" {print $1;exit}')
 case "${1:-help}" in help|-h|--help) usage; exit 0;; esac
+source "$base/adb-common.sh"
+command -v adb >/dev/null || { echo "ADB no instalado. Usa Reparar solo ADB."; exit 2; }
+serial=$(verified_serial "$(timeout 3 adb devices 2>/dev/null || true)") || true
 if [[ -z "$serial" ]]; then
-  "$base/reconnect.sh" >&2 || true
-  serial=$(adb devices | awk '$1 ~ /^127[.]0[.]0[.]1:[0-9]+$/ && $2=="device" {print $1;exit}')
+  bash "$base/reconnect.sh" >&2 || true
+  serial=$(verified_serial "$(timeout 3 adb devices 2>/dev/null || true)") || true
 fi
 [[ -n "$serial" ]] || { echo "ADB desconectado. Activa Depuración inalámbrica."; exit 1; }
 a() { adb -s "$serial" "$@"; }

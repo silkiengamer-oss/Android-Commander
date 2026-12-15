@@ -299,6 +299,18 @@ WORDS.put("No son FPS","Not FPS");
 WORDS.put("Temperatura de batería · últimas 45 muestras","Battery temperature · last 45 samples");
 WORDS.put("Historial de temperatura de batería","Battery temperature history");
 WORDS.put("Sin muestras","No samples");
+WORDS.put("ADB no instalado o no operativo","ADB missing or not working");
+WORDS.put("Falta Node.js o npm","Node.js or npm is missing");
+WORDS.put("El servidor ADB no responde","ADB server not responding");
+WORDS.put("Repara android-tools sin reinstalar RDC ni borrar la vinculación.","Repair android-tools without reinstalling RDC or deleting pairing.");
+WORDS.put("Prepara Node.js y RDC desde la guía. Puedes reparar ADB por separado.","Set up Node.js and RDC from the guide. You can repair ADB separately.");
+WORDS.put("Reintenta la conexión. Si el servidor sigue sin responder, usa Reparar solo ADB.","Retry the connection. If the server still does not respond, use Repair ADB only.");
+WORDS.put("Reparar solo ADB","Repair ADB only");
+WORDS.put("Servidor inaccesible","Server not reachable");
+WORDS.put("ADB operativo","ADB working");
+WORDS.put("Servidor ADB accesible","ADB server reachable");
+WORDS.put("Node.js y npm","Node.js and npm");
+WORDS.put("Revisa android-tools y los scripts de conexión. Puede descargar componentes; no reinstala RDC ni elimina tus claves ADB.","Check android-tools and the connection scripts. May download components; does not reinstall RDC or delete your ADB keys.");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }
