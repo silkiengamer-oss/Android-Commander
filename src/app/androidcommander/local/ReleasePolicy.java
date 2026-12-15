@@ -56,12 +56,15 @@ final class ReleasePolicy {
   return best;
  }
  static boolean digestValid(String digest){return digest!=null&&(digest.isEmpty()||digest.matches("sha256:[0-9a-fA-F]{64}"));}
+ static String sha256(InputStream in)throws Exception{
+  MessageDigest md=MessageDigest.getInstance("SHA-256");byte[] b=new byte[16384];int n;long size=0;
+  while((n=in.read(b))!=-1){size+=n;if(size>LIMIT)throw new IOException("File too large");md.update(b,0,n);}
+  StringBuilder hex=new StringBuilder();for(byte x:md.digest())hex.append(String.format(Locale.ROOT,"%02x",x&255));
+  return "sha256:"+hex;
+ }
  static boolean digestMatches(InputStream in,String expected)throws Exception{
   if(!digestValid(expected))return false;if(expected.isEmpty())return true;
-  MessageDigest md=MessageDigest.getInstance("SHA-256");byte[] b=new byte[16384];int n;long size=0;
-  while((n=in.read(b))!=-1){size+=n;if(size>LIMIT)return false;md.update(b,0,n);}
-  StringBuilder hex=new StringBuilder();for(byte x:md.digest())hex.append(String.format(Locale.ROOT,"%02x",x&255));
-  return expected.equalsIgnoreCase("sha256:"+hex);
+  return expected.equalsIgnoreCase(sha256(in));
  }
  static boolean actualVersionMatches(String advertised,String actual,String current,long candidateCode,long installedCode){
   int[] a=UpdateVersion.parse(advertised),b=UpdateVersion.parse(actual);

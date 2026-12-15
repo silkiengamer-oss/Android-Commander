@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
  static final String ROOT="/data/data/com.termux/files";
  static final String BASE="$HOME/.android-commander-app";
  static final int BG=0xff0c141c, PANEL=0xff15232f, FG=0xffedf5f7, SUB=0xffa6bfc4, ACC=0xff5eead4;
- static final String VERSION="0.9.8-beta";
+ static final String VERSION="0.9.9-beta";
  LinearLayout page;
  ScrollView scroll;
  TextView setupProgress,setupNext;
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
  int tab=0; Button[] tabs=new Button[4]; LinearLayout content; TextView batteryStatus;
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  GradientDrawable shape(int fill,int stroke,int r){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(r));d.setStroke(dp(1),stroke);return d;}
- void render(){page.animate().cancel();page.setAlpha(1f);page.removeAllViews();content=page;status=null;batteryStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;autoUpdateStatus=null;connectionAdvice=null;connectionDetails=null;connectionAction=null;homeTitle=null;homeHint=null;homeFreshness=null;homePrep=null;homeAdb=null;homeRdc=null;homeAction=null;homeStart=null;homeStop=null;homeReconnect=null;homeRefresh=null;screenRate=null;
+ void render(){page.animate().cancel();page.setAlpha(1f);page.removeAllViews();content=page;status=null;batteryStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;autoUpdateStatus=null;savedUpdateButton=null;connectionAdvice=null;connectionDetails=null;connectionAction=null;homeTitle=null;homeHint=null;homeFreshness=null;homePrep=null;homeAdb=null;homeRdc=null;homeAction=null;homeStart=null;homeStop=null;homeReconnect=null;homeRefresh=null;screenRate=null;
  for(int i=0;i<tabs.length;i++){tabs[i].setSelected(i==tab);tabs[i].setTextColor(i==tab?BG:MUTED);tabs[i].setBackground(shape(i==tab?ACC:PANEL,i==tab?ACC:LINE,12));}
  if(tab==0)home();else if(tab==1)prepare();else if(tab==2)diagnostics();else preferences();refreshStatus();}
  void navigate(int target){if(tab==target)return;tab=target;render();scroll.scrollTo(0,0);
@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
  long sessionWatchUntil=0;
  boolean watchingSession(){int state=ProbeState.session(telemetry().getString("output",""));return android.os.SystemClock.elapsedRealtime()<sessionWatchUntil||probeKnown(telemetry())&&(state==1||state==3);}
  android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
- final Runnable ticker=new Runnable(){public void run(){if(!visible)return;if(tab!=3){showProbe();if(tab==0||tab==2){if(live&&tab==2)sampleMetrics();if(live||watchingSession())requestProbe(false);}}handler.postDelayed(this,2000);}};
+ final Runnable ticker=new Runnable(){public void run(){if(!visible)return;if(tab!=3){showProbe();if(tab==0||tab==2){if(live&&tab==2)sampleMetrics();if(live||watchingSession())requestProbe(false);}}else refreshUpdateStatus();handler.postDelayed(this,2000);}};
  android.content.SharedPreferences telemetry(){return getSharedPreferences("telemetry",MODE_PRIVATE);}
  boolean probePending(android.content.SharedPreferences p){return ProbeState.pending(p.getLong("requested",0),p.getLong("completed",0),System.currentTimeMillis());}
  String probeCaption(android.content.SharedPreferences p,boolean known,boolean pending){
@@ -361,6 +361,22 @@ public class MainActivity extends Activity {
  void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=probeKnown(p);if(!known){requestProbe(true);return;}if(ProbeState.flag(out,"ADB_TOOL")==0){confirmRepairAdb();return;}if(ProbeState.flag(out,"PREP")!=1){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(ProbeState.flag(out,"ADB")!=1){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
  String checkLine(String name,boolean ok,boolean known){return (known?(ok?"✓ ":"! "):"– ")+tr(name)+" · "+tr(known?(ok?"Correcto":"Revisar"):"Sin verificar");}
  boolean updateBusy=false,updateDownloading=false,manualRequested=false;
+ static final java.util.concurrent.atomic.AtomicBoolean UPDATE_JOB=new java.util.concurrent.atomic.AtomicBoolean(false);
+ Button savedUpdateButton;
+ boolean beginUpdate(boolean manual){if(!UPDATE_JOB.compareAndSet(false,true)){if(manual)toast("Hay una operación de actualización en curso.");return false;}return true;}
+ void finishUpdate(){UPDATE_JOB.set(false);}
+ SavedUpdate savedUpdate(String key){
+  android.content.SharedPreferences p=updatePrefs();
+  if(p.getString(key+"savedUri","").isEmpty())return null;
+  SavedUpdate r=new SavedUpdate(p.getString(key+"savedUri",""),p.getString(key+"savedName",""),p.getString(key+"savedDisplay",""),p.getString(key+"savedVersion",""),p.getString(key+"savedHash",""),p.getLong(key+"savedSize",0),p.getLong(key+"savedCode",0),p.getLong(key+"savedAt",0));
+  try{android.content.pm.PackageInfo current=getPackageManager().getPackageInfo(getPackageName(),0);return r.validFor(current.versionName,current.getLongVersionCode())?r:null;}catch(Exception e){return null;}
+ }
+ void rememberSavedUpdate(String key,SavedUpdate r){updatePrefs().edit().putString(key+"savedUri",r.uri).putString(key+"savedName",r.name).putString(key+"savedDisplay",r.displayName).putString(key+"savedVersion",r.version).putString(key+"savedHash",r.digest).putLong(key+"savedSize",r.size).putLong(key+"savedCode",r.versionCode).putLong(key+"savedAt",r.savedAt).apply();}
+ void clearSavedUpdate(String key){android.content.SharedPreferences.Editor e=updatePrefs().edit();for(String k:new String[]{"savedUri","savedName","savedDisplay","savedVersion","savedHash","savedSize","savedCode","savedAt"})e.remove(key+k);e.apply();}
+ String downloadDisplayName(Uri uri,String fallback){try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.MediaStore.MediaColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()){String name=c.getString(0);if(SavedUpdate.safeName(name))return name;}}catch(Exception ignored){}return fallback;}
+ void openDownloads(){try{startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));}catch(Exception e){toast("Abre Descargas desde tu gestor de archivos.");}}
+ void showSavedDialog(SavedUpdate r){if(isFinishing()||isDestroyed()||!visible)return;new AlertDialog.Builder(this).setTitle(tr("Actualización verificada")).setMessage(r.displayName+"\n\n"+tr("APK guardada en Descargas/Android Commander. Ábrela con el instalador de Android para actualizar.")).setPositiveButton(tr("Abrir Descargas"),(d,w)->openDownloads()).setNegativeButton(tr("Cerrar"),null).show();}
+
  TextView autoUpdateStatus;
  ReleasePolicy.Asset pendingUpdate;
  String pendingRepo;
@@ -368,7 +384,7 @@ public class MainActivity extends Activity {
  android.content.SharedPreferences updatePrefs(){return getSharedPreferences("updates",MODE_PRIVATE);}
  boolean autoUpdates(){return getSharedPreferences("ui",MODE_PRIVATE).getBoolean("autoUpdates",true);}
  String updateKey(String repo){String version;try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){version=VERSION;}return repo+"|"+version+"|";}
- void refreshUpdateStatus(){if(autoUpdateStatus==null)return;String key=updateKey(updateRepo());long last=updatePrefs().getLong(key+"success",0);String available=updatePrefs().getString(key+"available","");String line=tr("Última comprobación: ")+(last>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last)):tr("Sin comprobaciones"));if(!available.isEmpty())line+="\n"+tr("Actualización disponible: ")+available;if(updateBusy)line+="\n"+tr(updateDownloading?"Descargando y verificando…":"Buscando actualizaciones…");autoUpdateStatus.setText(line);}
+ void refreshUpdateStatus(){if(autoUpdateStatus==null)return;String key=updateKey(updateRepo());long last=updatePrefs().getLong(key+"success",0);String available=updatePrefs().getString(key+"available","");SavedUpdate saved=savedUpdate(key);String line=tr("Última comprobación: ")+(last>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last)):tr("Sin comprobaciones"));if(!available.isEmpty())line+="\n"+tr("Actualización disponible: ")+available;if(saved!=null)line+="\n"+tr("Descarga guardada: ")+saved.displayName;if(updateBusy)line+="\n"+tr(updateDownloading?"Descargando y verificando…":"Buscando actualizaciones…");else if(UPDATE_JOB.get())line+="\n"+tr("Hay una operación de actualización en curso.");if(!line.contentEquals(autoUpdateStatus.getText()))autoUpdateStatus.setText(line);if(savedUpdateButton!=null)savedUpdateButton.setVisibility(saved==null?View.GONE:View.VISIBLE);}
  void maybeAutoCheck(){if(!visible||!autoUpdates())return;String key=updateKey(updateRepo());if(AutoUpdatePolicy.due(updatePrefs().getLong(key+"attempt",0),updatePrefs().getLong(key+"success",0),System.currentTimeMillis()))onlineCheck(false);}
  void showPendingUpdate(){if(pendingUpdate==null||!visible||isFinishing()||isDestroyed())return;ReleasePolicy.Asset r=pendingUpdate;String repo=pendingRepo;boolean manual=pendingManual;pendingUpdate=null;if(!repo.equals(updateRepo())||(!manual&&!autoUpdates()))return;String key=updateKey(repo),id=r.tag+"|"+r.name;if(!manual&&id.equals(updatePrefs().getString(key+"notified","")))return;
  AlertDialog d=new AlertDialog.Builder(this).setTitle(tr("Nueva actualización disponible")).setMessage(r.tag+"\n"+r.name+"\n\n"+tr("¿Descargar y verificar la APK?")).setPositiveButton(tr("Descargar"),(a,w)->{if(repo.equals(updateRepo()))downloadUpdate(r);}).setNegativeButton(tr("Más tarde"),null).create();d.show();updatePrefs().edit().putString(key+"notified",id).apply();}
@@ -386,34 +402,58 @@ public class MainActivity extends Activity {
  new AlertDialog.Builder(this).setTitle(tr("Configurar repositorio")).setMessage(tr("Escribe propietario/repositorio o deja el campo vacío para usar el canal oficial.")).setView(e).setPositiveButton(tr("Guardar"),(d,w)->{String value=e.getText().toString().trim();if(!value.isEmpty()&&!OnlineUpdates.repoValid(value)){toast("Repositorio no válido");return;}getSharedPreferences("ui",MODE_PRIVATE).edit().putString("updateRepo",value).apply();render();maybeAutoCheck();}).setNegativeButton(tr("Cancelar"),null).show();
  });
  primary("Buscar actualización en Internet",()->onlineCheck(true));
+ savedUpdateButton=action("Comprobar descarga guardada",()->recheckSavedUpdate(),false);refreshUpdateStatus();
  button("Ver publicaciones en GitHub",()->web("https://github.com/"+updateRepo()+"/releases"));
  text("Las instalaciones beta reciben versiones beta y estables. Las versiones estables solo reciben actualizaciones estables.",13,MUTED,false);
  text("La descarga se realiza solo con tu aprobación. Antes de guardarla se comprueba el paquete, la firma y la versión. Android solicita la instalación manual.",13,MUTED,false);
  }
  void onlineCheck(boolean manual){
  String repo=updateRepo();if(!OnlineUpdates.repoValid(repo)){if(manual)toast("Configura primero un repositorio público.");return;}
- if(updateBusy){if(manual){if(!updateDownloading)manualRequested=true;toast(updateDownloading?"Descargando y verificando…":"Buscando actualizaciones…");}return;}updateBusy=true;manualRequested=manual;
+ if(updateBusy){if(manual){if(!updateDownloading)manualRequested=true;toast(updateDownloading?"Descargando y verificando…":"Buscando actualizaciones…");}return;}if(!beginUpdate(manual))return;updateBusy=true;manualRequested=manual;
  String key=updateKey(repo);updatePrefs().edit().putLong(key+"attempt",System.currentTimeMillis()).apply();refreshUpdateStatus();if(manual)toast("Buscando actualizaciones…");
- new Thread(()->{try{String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;ReleasePolicy.Asset r=OnlineUpdates.find(repo,current);
+ new Thread(()->{ReleasePolicy.Asset found=null;boolean success=false;try{String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;found=OnlineUpdates.find(repo,current);success=true;}catch(Exception ignored){}finally{finishUpdate();}
+ final ReleasePolicy.Asset r=found;final boolean ok=success;
  runOnUiThread(()->{boolean wasManual=manualRequested;updateBusy=false;manualRequested=false;if(isFinishing()||isDestroyed())return;
  if(!repo.equals(updateRepo())){refreshUpdateStatus();maybeAutoCheck();return;}
+ if(!ok){refreshUpdateStatus();if(wasManual)toast("No se pudo consultar GitHub. Revisa la conexión y el repositorio.");return;}
  if(!wasManual&&!autoUpdates()){refreshUpdateStatus();return;}
  android.content.SharedPreferences.Editor edit=updatePrefs().edit().putLong(key+"success",System.currentTimeMillis()).putString(key+"available",r==null?"":r.name);edit.apply();refreshUpdateStatus();
  if(r==null){if(wasManual)toast("No hay una versión más reciente disponible.");return;}
- pendingUpdate=r;pendingRepo=repo;pendingManual=wasManual;showPendingUpdate();});
- }catch(Exception ex){runOnUiThread(()->{boolean wasManual=manualRequested;updateBusy=false;manualRequested=false;if(isFinishing()||isDestroyed())return;refreshUpdateStatus();if(wasManual&&repo.equals(updateRepo()))toast("No se pudo consultar GitHub. Revisa la conexión y el repositorio.");if(!repo.equals(updateRepo()))maybeAutoCheck();});}}).start();
+ pendingUpdate=r;pendingRepo=repo;pendingManual=wasManual;showPendingUpdate();});}).start();
  }
- void downloadUpdate(ReleasePolicy.Asset r){if(updateBusy)return;updateBusy=true;updateDownloading=true;refreshUpdateStatus();toast("Descargando y verificando…");
- new Thread(()->{File tmp=null;try{tmp=OnlineUpdates.download(this,r);android.content.pm.PackageInfo info=OnlineUpdates.verify(this,tmp);
+ void downloadUpdate(ReleasePolicy.Asset r){if(updateBusy||!beginUpdate(true))return;updateBusy=true;updateDownloading=true;refreshUpdateStatus();toast("Descargando y verificando…");
+ final String key=updateKey(updateRepo());
+ new Thread(()->{File tmp=null;SavedUpdate result=null;String error=null;try{tmp=OnlineUpdates.download(this,r);android.content.pm.PackageInfo info=OnlineUpdates.verify(this,tmp);
  android.content.pm.PackageInfo installedInfo=getPackageManager().getPackageInfo(getPackageName(),0);
  if(!ReleasePolicy.actualVersionMatches(r.version,info.versionName,installedInfo.versionName,info.getLongVersionCode(),installedInfo.getLongVersionCode()))throw new SecurityException("Version mismatch");
+ String localDigest;try(InputStream in=new FileInputStream(tmp)){localDigest=ReleasePolicy.sha256(in);}
  android.content.ContentValues v=new android.content.ContentValues();v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,r.name);v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/vnd.android.package-archive");v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download/Android Commander");v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,1);
  Uri dst=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,v);if(dst==null)throw new IOException();
- try{try(InputStream in=new FileInputStream(tmp);OutputStream out=getContentResolver().openOutputStream(dst)){if(out==null)throw new IOException();if(OnlineUpdates.copy(in,out,OnlineUpdates.LIMIT)!=r.size)throw new IOException("Copy size mismatch");}v.clear();v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);if(getContentResolver().update(dst,v,null,null)!=1)throw new IOException("Could not finalize download");}catch(Exception ex){getContentResolver().delete(dst,null,null);throw ex;}
- runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(tr("Actualización verificada")).setMessage(info.versionName+"\n\n"+tr("APK guardada en Descargas/Android Commander. Ábrela con el instalador de Android para actualizar.")).setPositiveButton(tr("Abrir Descargas"),(d,w)->{try{startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));}catch(Exception e){toast("Abre Descargas desde tu gestor de archivos.");}}).setNegativeButton(tr("Cerrar"),null).show();});
- }catch(SecurityException ex){runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();toast("La APK no supera la comprobación de seguridad.");});}
- catch(Exception ex){runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();toast("No se pudo descargar o verificar la APK.");});}
- finally{if(tmp!=null)tmp.delete();}}).start();
+ try{try(InputStream in=new FileInputStream(tmp);OutputStream out=getContentResolver().openOutputStream(dst)){if(out==null)throw new IOException();if(OnlineUpdates.copy(in,out,OnlineUpdates.LIMIT)!=r.size)throw new IOException("Copy size mismatch");}
+ // Re-read the saved bytes before exposing the download. The user can later re-check it.
+ try(InputStream saved=getContentResolver().openInputStream(dst)){if(saved==null||!ReleasePolicy.digestMatches(saved,localDigest))throw new SecurityException("Saved digest mismatch");}
+ v.clear();v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);if(getContentResolver().update(dst,v,null,null)!=1)throw new IOException("Could not finalize download");}catch(Exception ex){getContentResolver().delete(dst,null,null);throw ex;}
+ result=new SavedUpdate(dst.toString(),r.name,downloadDisplayName(dst,r.name),info.versionName,localDigest,r.size,info.getLongVersionCode(),System.currentTimeMillis());
+ if(result.validFor(installedInfo.versionName,installedInfo.getLongVersionCode()))rememberSavedUpdate(key,result);
+ }catch(SecurityException ex){error="La APK no supera la comprobación de seguridad.";}
+ catch(Exception ex){error="No se pudo descargar o verificar la APK.";}
+ finally{if(tmp!=null)tmp.delete();finishUpdate();}
+ final SavedUpdate saved=result;final String message=error;runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();if(isFinishing()||isDestroyed())return;if(message!=null)toast(message);else if(saved!=null)showSavedDialog(saved);});}).start();
+ }
+ void recheckSavedUpdate(){
+ String key=updateKey(updateRepo());SavedUpdate receipt=savedUpdate(key);if(receipt==null){toast("No hay una descarga guardada para este canal.");return;}
+ if(updateBusy||!beginUpdate(true))return;updateBusy=true;updateDownloading=true;refreshUpdateStatus();toast("Comprobando APK…");
+ new Thread(()->{File tmp=null;SavedUpdate result=null;String error=null;try{
+ Uri uri=Uri.parse(receipt.uri);tmp=File.createTempFile("ac-recheck-",".apk",getCacheDir());
+ try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException();if(OnlineUpdates.copy(in,out,OnlineUpdates.LIMIT)!=receipt.size)throw new SecurityException("Saved size changed");}
+ try(InputStream in=new FileInputStream(tmp)){if(!ReleasePolicy.digestMatches(in,receipt.digest))throw new SecurityException("Saved digest changed");}
+ android.content.pm.PackageInfo info=OnlineUpdates.verify(this,tmp),current=getPackageManager().getPackageInfo(getPackageName(),0);
+ if(info.getLongVersionCode()!=receipt.versionCode||!ReleasePolicy.actualVersionMatches(receipt.version,info.versionName,current.versionName,info.getLongVersionCode(),current.getLongVersionCode()))throw new SecurityException("Saved version changed");
+ result=new SavedUpdate(receipt.uri,receipt.name,downloadDisplayName(uri,receipt.displayName),receipt.version,receipt.digest,receipt.size,receipt.versionCode,receipt.savedAt);rememberSavedUpdate(key,result);
+ }catch(SecurityException|FileNotFoundException e){clearSavedUpdate(key);error="La descarga guardada ha cambiado o ya no es compatible. Vuelve a descargarla.";}
+ catch(Exception e){error="No se pudo leer la descarga guardada. Comprueba Descargas o vuelve a descargarla.";}
+ finally{if(tmp!=null)tmp.delete();finishUpdate();}
+ final SavedUpdate saved=result;final String message=error;runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();if(isFinishing()||isDestroyed())return;if(message!=null)toast(message);else if(saved!=null)showSavedDialog(saved);});}).start();
  }
 
  void chooseApk(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/vnd.android.package-archive");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,80);}catch(Exception e){toast("No se pudo abrir el selector de archivos.");}}

@@ -2,15 +2,15 @@
 
 Aplicación Android independiente y no oficial para acceder remotamente, con autorización, a tu propio teléfono mediante Termux, ADB inalámbrico y Desktop Commander Remote.
 
-**Estado:** beta experimental 0.9.8 (en desarrollo). Android 11 o superior. Probada en REDMAGIC con Android 16; faltan pruebas de instalación limpia y otros fabricantes.
+**Estado:** beta experimental 0.9.9 (candidata en desarrollo). Android 11 o superior. Probada en REDMAGIC con Android 16; faltan pruebas de instalación limpia y otros fabricantes.
 
 [English](README.md) · [Seguridad](SECURITY.md) · [Compilación y publicación](RELEASE.md)
 
 ## Características
-Preparación guiada de Termux, instalación automática de dependencias, reconexión ADB, reparación independiente de ADB, ayuda para accesos rápidos, inicio y parada de sesión, panel de diagnóstico, comprobaciones de conexión, español e inglés, avisos de estado y descarga de actualizaciones verificadas.
+Preparación guiada de Termux, instalación automática de dependencias, reconexión ADB, reparación independiente de ADB, ayuda para accesos rápidos, inicio y parada de sesión, panel de diagnóstico, comprobaciones de conexión, español e inglés, avisos de estado y descarga de actualizaciones verificadas y comprobación posterior de la APK guardada.
 
 ## Instalación
-1. Descarga la APK firmada desde Releases cuando esté disponible.
+1. Descarga la APK firmada desde Releases (la beta pública es 0.8; la 0.9.9 aún no se ha publicado).
 2. Instala Termux oficial: https://f-droid.org/packages/com.termux/
 3. En Android Commander, abre Preparar. Copia y pega el único comando de integración y concede RUN_COMMAND.
 4. Configura Termux con batería sin restricciones, ejecución en segundo plano y notificaciones. Revisa los ajustes propios de tu fabricante.

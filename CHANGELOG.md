@@ -1,3 +1,10 @@
+# 0.9.9-beta — release candidate / candidata
+
+- Save verified update receipts and recheck downloaded APKs without downloading them again; validate the final MediaStore copy before exposing it in Downloads.
+- Serialize update operations across activity recreation, without automatic installation.
+- Produce unsigned build candidates tied to their source commit and SHA-256, with a local, certificate-pinned signing helper.
+- Keep publication manual, with a draft-only release workflow and a stricter emulator boot diagnostic.
+
 # 0.9.8-beta — unreleased / en desarrollo
 
 - Track an explicitly requested RDC start through preparation and connection; stop cancels pending requests, including starts that have not yet launched Node.

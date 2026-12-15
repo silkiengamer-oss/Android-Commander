@@ -10,3 +10,6 @@ android.jar
 .env.*
 local.properties
 backup-*/
+
+__pycache__/
+*.pyc

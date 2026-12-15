@@ -326,6 +326,12 @@ WORDS.put("Revisa Termux y vuelve a iniciar manualmente cuando quieras. No se re
 WORDS.put("Se cancelará el inicio pendiente o se solicitará el cierre de la sesión RDC de esta aplicación. Tu vinculación ADB no se borrará.","Cancel the pending start or request shutdown of this app’s RDC session. Your ADB pairing will be preserved.");
 WORDS.put("Sesión RDC","RDC session");
 WORDS.put("Las instalaciones beta reciben versiones beta y estables. Las versiones estables solo reciben actualizaciones estables.","Beta installations receive beta and stable updates. Stable installations receive only stable updates.");
+WORDS.put("Hay una operación de actualización en curso.","An update operation is already in progress.");
+WORDS.put("Descarga guardada: ","Saved download: ");
+WORDS.put("Comprobar descarga guardada","Verify saved download");
+WORDS.put("No hay una descarga guardada para este canal.","No saved download for this channel.");
+WORDS.put("La descarga guardada ha cambiado o ya no es compatible. Vuelve a descargarla.","The saved download changed or is no longer compatible. Download it again.");
+WORDS.put("No se pudo leer la descarga guardada. Comprueba Descargas o vuelve a descargarla.","Could not read the saved download. Check Downloads or download it again.");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

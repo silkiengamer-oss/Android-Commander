@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,11 +35,13 @@ jobs:
           node tests/FindPortTest.js
           bash tests/reconnect-test.sh
           bash tests/session-test.sh
+      - name: Test candidate packaging metadata
+        run: python3 tests/CandidateTest.py
       - name: Test pure Java helpers
         run: |
           mkdir -p build/tests
-          javac -encoding UTF-8 -d build/tests src/app/androidcommander/local/{UpdateVersion,ProbeState,AutoUpdatePolicy,AdbPort,ConnectionHealth,MetricHistory,ReleasePolicy}.java tests/*Test.java
-          for test in UpdateVersionTest ProbeStateTest AutoUpdatePolicyTest AdbPortTest ConnectionHealthTest MetricHistoryTest ReleasePolicyTest; do java -cp build/tests app.androidcommander.local.$test; done
+          javac -encoding UTF-8 -d build/tests src/app/androidcommander/local/{UpdateVersion,ProbeState,AutoUpdatePolicy,AdbPort,ConnectionHealth,MetricHistory,ReleasePolicy,SavedUpdate}.java tests/*Test.java
+          for test in UpdateVersionTest ProbeStateTest AutoUpdatePolicyTest AdbPortTest ConnectionHealthTest MetricHistoryTest ReleasePolicyTest SavedUpdateTest; do java -cp build/tests app.androidcommander.local.$test; done
       - name: Install Android SDK components
         shell: bash
         run: |
@@ -61,24 +66,26 @@ jobs:
           test -s build/ci/dex/classes.dex
           "$tools/aapt2" dump badging build/ci/base.apk
       - name: Package unsigned build for local signing
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
         run: |
           set -euo pipefail
           tools="${ANDROID_HOME:?}/build-tools/35.0.0"
           (cd build/ci/dex; jar uf ../base.apk classes.dex)
-          mkdir -p build/ci/output
-          "$tools/zipalign" -f 4 build/ci/base.apk build/ci/output/Android-Commander-UNSIGNED.apk
-          "$tools/zipalign" -c 4 build/ci/output/Android-Commander-UNSIGNED.apk
-          unzip -t build/ci/output/Android-Commander-UNSIGNED.apk
-          unzip -l build/ci/output/Android-Commander-UNSIGNED.apk classes.dex
-          (cd build/ci/output; sha256sum Android-Commander-UNSIGNED.apk > SHA256SUMS.txt)
-          printf '%s\n' "$GITHUB_SHA" > build/ci/output/SOURCE-COMMIT.txt
+          "$tools/zipalign" -f 4 build/ci/base.apk build/ci/unsigned-aligned.apk
+          "$tools/zipalign" -c 4 build/ci/unsigned-aligned.apk
+          unzip -t build/ci/unsigned-aligned.apk
+          # Never publish a test-signed or unsigned APK as an installable release.
+          if "$tools/apksigner" verify build/ci/unsigned-aligned.apk; then
+            echo "Unexpected signer on unsigned CI build"; exit 1
+          fi
+          python3 tools/prepare_candidate.py --apk build/ci/unsigned-aligned.apk --manifest AndroidManifest.xml --commit "$(git rev-parse HEAD)" --output build/ci/output
+          cp tools/sign-release.ps1 tools/Firmar.cmd SIGNING.md build/ci/output/
       - name: Store unsigned build artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@v4
         with:
-          name: Android-Commander-UNSIGNED
+          name: Android-Commander-UNSIGNED-candidate
           path: build/ci/output/
           if-no-files-found: error
           retention-days: 7

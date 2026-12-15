@@ -108,3 +108,11 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - On a disposable signed installation, verify downloaded APK identity, certificate, advertised version and new versionCode; wrong signer, altered bytes, wrong name, incomplete transfer and downgraded APK must be rejected. Check with an actual release asset before distribution.
 
 The install-and-upgrade CI workflow exercises the actual 0.9.7 source followed by the current APK using ephemeral test certificates in an Android API 35 emulator. It verifies Android rejection of the wrong signer and a downgrade; this does not replace testing the online app downloader or a real signed distribution upgrade.
+
+## 0.9.9 release candidate acceptance (pending real-device test)
+
+- Run all eight Java suites, the isolated shell/Node tests and `python3 tests/CandidateTest.py`. Verify the unsigned candidate's version, source commit, APK hash, exact package and alignment.
+- On Windows, run the signing helper with `-VerifyOnly`; modified receipt, checksum or APK must be rejected. The original signer must match; test a disposable incorrect signer separately, without accessing distribution credentials. Signing is local and owner-controlled.
+- Install a compatible signed build over the previous beta in an emulator with disposable keys, and on a real device with the distribution identity. Confirm preservation of settings, pairing and account data. The 0.9.8 emulator run timed out during Android boot; 0.9.9 records boot diagnostics and remains unverified until the tests execute.
+- On a real device, download a newer signed release with consent; the finalized Downloads copy must match the verified APK. Reopen Settings and verify the saved receipt; an unchanged APK can be checked without network. Delete or modify the saved file and recheck: reject and forget its receipt, without deleting user files.
+- Rotate or switch apps during a check/download/recheck; ensure no second update job starts. Test channel changes, manual download cancellation, stable-versus-beta filtering, and Android installer confirmation. No automatic installation.

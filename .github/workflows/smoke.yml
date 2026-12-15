@@ -118,16 +118,20 @@ jobs:
             sudo chown "$(id -u):$(id -g)" /dev/kvm
           fi
           echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name ac-smoke --package "system-images;android-35;google_apis;x86_64"
-          "$sdk/emulator/emulator" -avd ac-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > build/smoke/emulator.log 2>&1 &
           adb="$sdk/platform-tools/adb"
-          timeout 240 "$adb" wait-for-device
-          for i in $(seq 1 120); do
-            if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
-              break
-            fi
-            sleep 2
+          "$adb" start-server
+          "$sdk/emulator/emulator" -accel-check
+          # swiftshader_indirect is deprecated in recent Emulator releases.
+          "$sdk/emulator/emulator" -avd ac-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 -cores 2 > build/smoke/emulator.log 2>&1 &
+          emu_pid=$!
+          trap 'rc=$?; if [[ $rc != 0 ]]; then echo "Emulator startup failed"; tail -100 build/smoke/emulator.log || true; "$adb" devices -l || true; fi' EXIT
+          deadline=$((SECONDS+300))
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then echo "Emulator exited before boot"; exit 1; fi
+            if [[ "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+            sleep 3
           done
-          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1
           "$adb" shell input keyevent 82
       - name: Verify previous install, upgrade and rejection of wrong signer and downgrade
         shell: bash
