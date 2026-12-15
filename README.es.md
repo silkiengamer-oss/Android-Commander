@@ -2,7 +2,7 @@
 
 Aplicación Android independiente y no oficial para acceder remotamente, con autorización, a tu propio teléfono mediante Termux, ADB inalámbrico y Desktop Commander Remote.
 
-**Estado:** beta experimental 0.9.7 (en desarrollo). Android 11 o superior. Probada en REDMAGIC con Android 16; faltan pruebas de instalación limpia y otros fabricantes.
+**Estado:** beta experimental 0.9.8 (en desarrollo). Android 11 o superior. Probada en REDMAGIC con Android 16; faltan pruebas de instalación limpia y otros fabricantes.
 
 [English](README.md) · [Seguridad](SECURITY.md) · [Compilación y publicación](RELEASE.md)
 

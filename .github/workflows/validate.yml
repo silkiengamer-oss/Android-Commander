@@ -31,11 +31,12 @@ jobs:
         run: |
           node tests/FindPortTest.js
           bash tests/reconnect-test.sh
+          bash tests/session-test.sh
       - name: Test pure Java helpers
         run: |
           mkdir -p build/tests
-          javac -encoding UTF-8 -d build/tests src/app/androidcommander/local/{UpdateVersion,ProbeState,AutoUpdatePolicy,AdbPort,ConnectionHealth,MetricHistory}.java tests/*Test.java
-          for test in UpdateVersionTest ProbeStateTest AutoUpdatePolicyTest AdbPortTest ConnectionHealthTest MetricHistoryTest; do java -cp build/tests app.androidcommander.local.$test; done
+          javac -encoding UTF-8 -d build/tests src/app/androidcommander/local/{UpdateVersion,ProbeState,AutoUpdatePolicy,AdbPort,ConnectionHealth,MetricHistory,ReleasePolicy}.java tests/*Test.java
+          for test in UpdateVersionTest ProbeStateTest AutoUpdatePolicyTest AdbPortTest ConnectionHealthTest MetricHistoryTest ReleasePolicyTest; do java -cp build/tests app.androidcommander.local.$test; done
       - name: Install Android SDK components
         shell: bash
         run: |

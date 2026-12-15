@@ -311,6 +311,21 @@ WORDS.put("ADB operativo","ADB working");
 WORDS.put("Servidor ADB accesible","ADB server reachable");
 WORDS.put("Node.js y npm","Node.js and npm");
 WORDS.put("Revisa android-tools y los scripts de conexión. Puede descargar componentes; no reinstala RDC ni elimina tus claves ADB.","Check android-tools and the connection scripts. May download components; does not reinstall RDC or delete your ADB keys.");
+WORDS.put("Iniciando","Starting");
+WORDS.put("Deteniendo","Stopping");
+WORDS.put("Interrumpida","Interrupted");
+WORDS.put("Finalizada","Ended");
+WORDS.put("Activo sin supervisor","Running without supervisor");
+WORDS.put("Cancelar inicio","Cancel start");
+WORDS.put("Iniciando sesión RDC","Starting RDC session");
+WORDS.put("Cierre RDC solicitado","RDC stop requested");
+WORDS.put("La sesión RDC se interrumpió","RDC session interrupted");
+WORDS.put("Puedes cancelar el inicio mientras se preparan los componentes o se conecta ADB.","You can cancel while components are prepared or ADB connects.");
+WORDS.put("Espera a que termine el cierre. Actualizar estado comprobará si el proceso sigue activo.","Wait for the shutdown to finish. Refresh status will check whether the process is still running.");
+WORDS.put("Revisa Termux y vuelve a iniciar manualmente cuando quieras. No se reiniciará por sí solo.","Review Termux and manually start again when ready. It will not restart automatically.");
+WORDS.put("Se cancelará el inicio pendiente o se solicitará el cierre de la sesión RDC de esta aplicación. Tu vinculación ADB no se borrará.","Cancel the pending start or request shutdown of this app’s RDC session. Your ADB pairing will be preserved.");
+WORDS.put("Sesión RDC","RDC session");
+WORDS.put("Las instalaciones beta reciben versiones beta y estables. Las versiones estables solo reciben actualizaciones estables.","Beta installations receive beta and stable updates. Stable installations receive only stable updates.");
 }
  static String translate(String s){String v=WORDS.get(s);return v==null?s:v;}
 }

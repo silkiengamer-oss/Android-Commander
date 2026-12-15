@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
  static final String ROOT="/data/data/com.termux/files";
  static final String BASE="$HOME/.android-commander-app";
  static final int BG=0xff0c141c, PANEL=0xff15232f, FG=0xffedf5f7, SUB=0xffa6bfc4, ACC=0xff5eead4;
- static final String VERSION="0.9.7-beta";
+ static final String VERSION="0.9.8-beta";
  LinearLayout page;
  ScrollView scroll;
  TextView setupProgress,setupNext;
@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  interface Action {void run();}
  @Override public void onCreate(Bundle saved){
  super.onCreate(saved);
- if(telemetry().getInt("schema",0)!=5){telemetry().edit().clear().putInt("schema",5).apply();SessionNotice.cancel(this);}
+ if(telemetry().getInt("schema",0)!=6){telemetry().edit().clear().putInt("schema",6).apply();SessionNotice.cancel(this);}
  live=getSharedPreferences("ui",MODE_PRIVATE).getBoolean("livePanel",false);
  if(saved!=null)tab=Math.max(0,Math.min(3,saved.getInt("tab",0)));
  getWindow().setDecorFitsSystemWindows(false);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
@@ -81,17 +81,17 @@ public class MainActivity extends Activity {
   homeFreshness.setText(probeCaption(p,known,pending));
   setLocalState(homePrep,known,ProbeState.flag(out,"PREP")==1,"Lista","Pendiente");
   setLocalState(homeAdb,known,ProbeState.flag(out,"ADB")==1,"Conectado",ProbeState.flag(out,"ADB_TOOL")==0?"No disponible":ProbeState.flag(out,"ADB_SERVER")==0?"Servidor inaccesible":"Desconectado");
-  setLocalState(homeRdc,known,ProbeState.flag(out,"RDC")==1,"Activo localmente","Inactivo");
+  int sess=ProbeState.session(out);homeRdc.setText(tr(known?sessionLabel(sess):"Sin verificar"));homeRdc.setTextColor(!known?MUTED:sess==2?ACC:sess==0||sess==5?MUTED:AMBER);
   homeAction.setText(tr(homeActionLabel(state)));homeAction.setOnClickListener(v->homeAction(state));
   if(homeRefresh!=null)homeRefresh.setVisibility(state==ConnectionHealth.State.UNKNOWN?View.GONE:View.VISIBLE);
-  if(homeStart!=null)homeStart.setVisibility(state==ConnectionHealth.State.ADB_ONLY?View.GONE:View.VISIBLE);
-  if(homeStop!=null)homeStop.setVisibility(state==ConnectionHealth.State.READY?View.GONE:View.VISIBLE);
+  if(homeStart!=null)homeStart.setVisibility(state==ConnectionHealth.State.ADB_ONLY||state==ConnectionHealth.State.SESSION_FAILED||state==ConnectionHealth.State.STARTING||state==ConnectionHealth.State.STOPPING||known&&ProbeState.flag(out,"RDC")==1?View.GONE:View.VISIBLE);
+  if(homeStop!=null)homeStop.setVisibility(state==ConnectionHealth.State.READY||state==ConnectionHealth.State.STARTING?View.GONE:View.VISIBLE);
   if(homeReconnect!=null)homeReconnect.setVisibility(state==ConnectionHealth.State.NO_ADB||state==ConnectionHealth.State.RDC_ONLY||state==ConnectionHealth.State.ADB_SERVER_ERROR?View.GONE:View.VISIBLE);
  }
- String homeActionLabel(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:return "Revisar preparación";case ADB_MISSING:return "Reparar solo ADB";case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:return "Reconectar ADB";case ADB_ONLY:return "Iniciar Android Commander";case READY:return "Detener mi sesión RDC";default:return "Actualizar estado";}}
- void homeAction(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:confirmStart();break;case READY:confirmStop();break;default:requestProbe(true);}}
+ String homeActionLabel(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:return "Revisar preparación";case ADB_MISSING:return "Reparar solo ADB";case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:return "Reconectar ADB";case ADB_ONLY:case SESSION_FAILED:return "Iniciar Android Commander";case STARTING:return "Cancelar inicio";case READY:return "Detener mi sesión RDC";default:return "Actualizar estado";}}
+ void homeAction(ConnectionHealth.State state){switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:case SESSION_FAILED:confirmStart();break;case STARTING:case READY:confirmStop();break;default:requestProbe(true);}}
  void confirmStart(){new AlertDialog.Builder(this).setTitle(tr("Iniciar acceso remoto")).setMessage(tr("Si faltan componentes, se instalarán primero. La cuenta de RDC que autorices podrá ejecutar comandos y controlar tu Android vinculado. ¿Iniciar ahora?")).setPositiveButton(tr("Iniciar"),(d,w)->startCommander()).setNegativeButton(tr("Cancelar"),null).show();}
- void confirmStop(){new AlertDialog.Builder(this).setTitle(tr("Detener mi sesión RDC")).setMessage(tr("Se cerrará la sesión RDC iniciada desde esta aplicación. Tu vinculación ADB no se borrará.")).setPositiveButton(tr("Detener"),(d,w)->stopCommander()).setNegativeButton(tr("Cancelar"),null).show();}
+ void confirmStop(){new AlertDialog.Builder(this).setTitle(tr("Detener mi sesión RDC")).setMessage(tr("Se cancelará el inicio pendiente o se solicitará el cierre de la sesión RDC de esta aplicación. Tu vinculación ADB no se borrará.")).setPositiveButton(tr("Detener"),(d,w)->stopCommander()).setNegativeButton(tr("Cancelar"),null).show();}
  void home(){
  card("","Conexión","");
  homeTitle=text("",24,FG,true);homeHint=text("",14,MUTED,false);
@@ -164,8 +164,9 @@ public class MainActivity extends Activity {
  ConnectionHealth.State connectionHealth(){
   boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED;
   android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
-  return ConnectionHealth.assess(termux,permission,known,ProbeState.flag(out,"PREP"),ProbeState.flag(out,"RDC"),ProbeState.flag(out,"ADB"),ProbeState.flag(out,"ADB_TOOL"),ProbeState.flag(out,"NODE_TOOL"),ProbeState.flag(out,"ADB_SERVER"));
+  return ConnectionHealth.assess(termux,permission,known,ProbeState.flag(out,"PREP"),ProbeState.flag(out,"RDC"),ProbeState.flag(out,"ADB"),ProbeState.flag(out,"ADB_TOOL"),ProbeState.flag(out,"NODE_TOOL"),ProbeState.flag(out,"ADB_SERVER"),ProbeState.session(out));
  }
+ String sessionLabel(int state){switch(state){case 1:return "Iniciando";case 2:return "Activo localmente";case 3:return "Deteniendo";case 4:return "Interrumpida";case 5:return "Finalizada";case 6:return "Activo sin supervisor";default:return "Inactivo";}}
  String connectionTitle(ConnectionHealth.State state){
   switch(state){
    case NO_TERMUX:return "Falta Termux";
@@ -175,6 +176,9 @@ public class MainActivity extends Activity {
    case NODE_MISSING:return "Falta Node.js o npm";
    case ADB_SERVER_ERROR:return "El servidor ADB no responde";
    case NEED_SETUP:return "Preparación pendiente";
+   case STARTING:return "Iniciando sesión RDC";
+   case STOPPING:return "Cierre RDC solicitado";
+   case SESSION_FAILED:return "La sesión RDC se interrumpió";
    case NO_ADB:return "ADB desconectado";
    case RDC_ONLY:return "RDC activo sin conexión ADB";
    case ADB_ONLY:return "ADB conectado; RDC no confirmado";
@@ -191,6 +195,9 @@ public class MainActivity extends Activity {
    case ADB_SERVER_ERROR:return "Reintenta la conexión. Si el servidor sigue sin responder, usa Reparar solo ADB.";
    case NEED_SETUP:return "Revisa los componentes y los scripts de esta versión.";
    case NO_ADB:case RDC_ONLY:return "Comprueba Wi-Fi y depuración inalámbrica. Si el puerto correcto falla, vuelve a vincular con los datos actuales.";
+   case STARTING:return "Puedes cancelar el inicio mientras se preparan los componentes o se conecta ADB.";
+   case STOPPING:return "Espera a que termine el cierre. Actualizar estado comprobará si el proceso sigue activo.";
+   case SESSION_FAILED:return "Revisa Termux y vuelve a iniciar manualmente cuando quieras. No se reiniciará por sí solo.";
    case ADB_ONLY:return "Puedes iniciar la sesión RDC desde Inicio. No se iniciará automáticamente.";
    default:return "Los procesos locales responden. La disponibilidad del servidor remoto debe comprobarse por separado.";
   }
@@ -200,7 +207,8 @@ public class MainActivity extends Activity {
    case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:return "Revisar preparación";
    case ADB_MISSING:return "Reparar solo ADB";
    case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:return "Reconectar ADB";
-   case ADB_ONLY:return "Volver a Inicio";
+   case STARTING:return "Cancelar inicio";
+   case ADB_ONLY:case SESSION_FAILED:return "Volver a Inicio";
    default:return "Actualizar estado";
   }
  }
@@ -213,13 +221,13 @@ public class MainActivity extends Activity {
   text("El resumen no incluye códigos de vinculación, direcciones IP, credenciales ni registros privados.",12,MUTED,false);
   refreshConnectionHelp();
  }
- void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state))+"\n"+probeCaption(telemetry(),probeKnown(telemetry()),probePending(telemetry())));connectionAction.setText(tr(connectionActionLabel(state)));connectionAction.setOnClickListener(v->{switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case ADB_ONLY:navigate(0);break;default:requestProbe(true);}});}
+ void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state))+"\n"+probeCaption(telemetry(),probeKnown(telemetry()),probePending(telemetry())));connectionAction.setText(tr(connectionActionLabel(state)));connectionAction.setOnClickListener(v->{switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case STARTING:confirmStop();break;case ADB_ONLY:case SESSION_FAILED:navigate(0);break;default:requestProbe(true);}});}
  void copyConnectionReport(){
   android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
   boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED,battery=false;
   try{battery=termux&&getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}
   String version=VERSION;try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  String report="Android Commander "+version+"\n"+probeCaption(p,known,probePending(p))+"\nAndroid "+android.os.Build.VERSION.RELEASE+" · "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+"\n"+checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,termux)+"\n"+checkLine("Integración y scripts",ProbeState.flag(out,"PREP")==1,known)+"\n"+checkLine("ADB operativo",ProbeState.flag(out,"ADB_TOOL")==1,known)+"\n"+checkLine("Servidor ADB accesible",ProbeState.flag(out,"ADB_SERVER")==1,known)+"\n"+checkLine("Node.js y npm",ProbeState.flag(out,"NODE_TOOL")==1,known)+"\n"+checkLine("ADB autorizado y conectado",ProbeState.flag(out,"ADB")==1,known)+"\n"+tr(connectionTitle(connectionHealth()))+"\n"+tr(connectionHint(connectionHealth()));
+  String report="Android Commander "+version+"\n"+probeCaption(p,known,probePending(p))+"\nAndroid "+android.os.Build.VERSION.RELEASE+" · "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+"\n"+checkLine("Termux instalado",termux,true)+"\n"+checkLine("Permiso de comandos",permission,true)+"\n"+checkLine("Batería sin optimización (Android)",battery,termux)+"\n"+checkLine("Integración y scripts",ProbeState.flag(out,"PREP")==1,known)+"\n"+checkLine("ADB operativo",ProbeState.flag(out,"ADB_TOOL")==1,known)+"\n"+checkLine("Servidor ADB accesible",ProbeState.flag(out,"ADB_SERVER")==1,known)+"\n"+checkLine("Node.js y npm",ProbeState.flag(out,"NODE_TOOL")==1,known)+"\n"+checkLine("ADB autorizado y conectado",ProbeState.flag(out,"ADB")==1,known)+"\n"+tr("Sesión RDC")+": "+tr(known?sessionLabel(ProbeState.session(out)):"Sin verificar")+"\n"+tr(connectionTitle(connectionHealth()))+"\n"+tr(connectionHint(connectionHealth()));
   ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Android Commander diagnostic",report));toast("Resumen copiado");
  }
  void diagnostics(){
@@ -256,8 +264,10 @@ public class MainActivity extends Activity {
  ProgressBar ramBar,storageBar,batteryBar;
  Sparkline graph;
  boolean visible=false,live=false;
+ long sessionWatchUntil=0;
+ boolean watchingSession(){int state=ProbeState.session(telemetry().getString("output",""));return android.os.SystemClock.elapsedRealtime()<sessionWatchUntil||probeKnown(telemetry())&&(state==1||state==3);}
  android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
- final Runnable ticker=new Runnable(){public void run(){if(!visible)return;if(tab!=3){showProbe();if(live&&(tab==0||tab==2)){if(tab==2)sampleMetrics();requestProbe(false);}}handler.postDelayed(this,2000);}};
+ final Runnable ticker=new Runnable(){public void run(){if(!visible)return;if(tab!=3){showProbe();if(tab==0||tab==2){if(live&&tab==2)sampleMetrics();if(live||watchingSession())requestProbe(false);}}handler.postDelayed(this,2000);}};
  android.content.SharedPreferences telemetry(){return getSharedPreferences("telemetry",MODE_PRIVATE);}
  boolean probePending(android.content.SharedPreferences p){return ProbeState.pending(p.getLong("requested",0),p.getLong("completed",0),System.currentTimeMillis());}
  String probeCaption(android.content.SharedPreferences p,boolean known,boolean pending){
@@ -268,7 +278,7 @@ public class MainActivity extends Activity {
  if(!installed()||checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){if(manual)toast("Primero autoriza Termux en Preparar.");return;}
  android.content.SharedPreferences p=telemetry();long now=System.currentTimeMillis();
  if(!ProbeState.canRequest(p.getLong("requested",0),p.getLong("completed",0),now,manual)){if(manual)toast("Consultando Termux…");return;}
- String probe;try{probe=asset("adb-common.sh")+"\n"+asset("probe.sh");}catch(IOException e){if(manual)toast("No se pudieron leer los scripts");return;}
+ String probe;try{probe=asset("adb-common.sh")+"\n"+asset("session-common.sh")+"\n"+asset("probe.sh");}catch(IOException e){if(manual)toast("No se pudieron leer los scripts");return;}
  p.edit().putLong("requested",now).apply();
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
  i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");
@@ -350,17 +360,17 @@ public class MainActivity extends Activity {
  }
  void nextSetup(){if(!installed()){web("https://f-droid.org/packages/com.termux/");return;}if(checkSelfPermission(PERM)!=PackageManager.PERMISSION_GRANTED){new AlertDialog.Builder(this).setTitle(tr("Autorizar Termux")).setMessage(tr("Primero habilita la integración en Termux y después concede el permiso de comandos desde Android Commander.")).setPositiveButton(tr("Copiar y abrir"),(d,w)->bootstrap()).setNeutralButton(tr("Conceder permiso RUN_COMMAND"),(d,w)->requestPermissions(new String[]{PERM},7)).setNegativeButton(tr("Cancelar"),null).show();return;}boolean battery=false;try{battery=getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations("com.termux");}catch(Exception ignored){}if(!battery){systemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);return;}android.content.SharedPreferences p=telemetry();String out=p.getString("output","");boolean known=probeKnown(p);if(!known){requestProbe(true);return;}if(ProbeState.flag(out,"ADB_TOOL")==0){confirmRepairAdb();return;}if(ProbeState.flag(out,"PREP")!=1){new AlertDialog.Builder(this).setTitle(tr("Instalar dependencias")).setMessage(tr("Se descargarán las herramientas necesarias en Termux. ¿Continuar?")).setPositiveButton(tr("Preparar"),(d,w)->install()).setNegativeButton(tr("Cancelar"),null).show();return;}if(ProbeState.flag(out,"ADB")!=1){new AlertDialog.Builder(this).setTitle(tr("Vincular o conectar ADB")).setMessage(tr("Usa el puerto de conexión si el dispositivo ya está vinculado. Si es la primera vez, vincula ADB desde las opciones de desarrollador.")).setPositiveButton(tr("Conectar con puerto manual"),(d,w)->portDialog(false)).setNeutralButton(tr("Vincular ADB (primera vez)"),(d,w)->portDialog(true)).setNegativeButton(tr("Abrir opciones de desarrollador"),(d,w)->systemSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();return;}tab=0;render();scroll.scrollTo(0,0);}
  String checkLine(String name,boolean ok,boolean known){return (known?(ok?"✓ ":"! "):"– ")+tr(name)+" · "+tr(known?(ok?"Correcto":"Revisar"):"Sin verificar");}
- boolean updateBusy=false,manualRequested=false;
+ boolean updateBusy=false,updateDownloading=false,manualRequested=false;
  TextView autoUpdateStatus;
- OnlineUpdates.Release pendingUpdate;
+ ReleasePolicy.Asset pendingUpdate;
  String pendingRepo;
  boolean pendingManual;
  android.content.SharedPreferences updatePrefs(){return getSharedPreferences("updates",MODE_PRIVATE);}
  boolean autoUpdates(){return getSharedPreferences("ui",MODE_PRIVATE).getBoolean("autoUpdates",true);}
  String updateKey(String repo){String version;try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){version=VERSION;}return repo+"|"+version+"|";}
- void refreshUpdateStatus(){if(autoUpdateStatus==null)return;String key=updateKey(updateRepo());long last=updatePrefs().getLong(key+"success",0);String available=updatePrefs().getString(key+"available","");String line=tr("Última comprobación: ")+(last>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last)):tr("Sin comprobaciones"));if(!available.isEmpty())line+="\n"+tr("Actualización disponible: ")+available;if(updateBusy)line+="\n"+tr("Buscando actualizaciones…");autoUpdateStatus.setText(line);}
+ void refreshUpdateStatus(){if(autoUpdateStatus==null)return;String key=updateKey(updateRepo());long last=updatePrefs().getLong(key+"success",0);String available=updatePrefs().getString(key+"available","");String line=tr("Última comprobación: ")+(last>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last)):tr("Sin comprobaciones"));if(!available.isEmpty())line+="\n"+tr("Actualización disponible: ")+available;if(updateBusy)line+="\n"+tr(updateDownloading?"Descargando y verificando…":"Buscando actualizaciones…");autoUpdateStatus.setText(line);}
  void maybeAutoCheck(){if(!visible||!autoUpdates())return;String key=updateKey(updateRepo());if(AutoUpdatePolicy.due(updatePrefs().getLong(key+"attempt",0),updatePrefs().getLong(key+"success",0),System.currentTimeMillis()))onlineCheck(false);}
- void showPendingUpdate(){if(pendingUpdate==null||!visible||isFinishing()||isDestroyed())return;OnlineUpdates.Release r=pendingUpdate;String repo=pendingRepo;boolean manual=pendingManual;pendingUpdate=null;if(!repo.equals(updateRepo())||(!manual&&!autoUpdates()))return;String key=updateKey(repo),id=r.tag+"|"+r.name;if(!manual&&id.equals(updatePrefs().getString(key+"notified","")))return;
+ void showPendingUpdate(){if(pendingUpdate==null||!visible||isFinishing()||isDestroyed())return;ReleasePolicy.Asset r=pendingUpdate;String repo=pendingRepo;boolean manual=pendingManual;pendingUpdate=null;if(!repo.equals(updateRepo())||(!manual&&!autoUpdates()))return;String key=updateKey(repo),id=r.tag+"|"+r.name;if(!manual&&id.equals(updatePrefs().getString(key+"notified","")))return;
  AlertDialog d=new AlertDialog.Builder(this).setTitle(tr("Nueva actualización disponible")).setMessage(r.tag+"\n"+r.name+"\n\n"+tr("¿Descargar y verificar la APK?")).setPositiveButton(tr("Descargar"),(a,w)->{if(repo.equals(updateRepo()))downloadUpdate(r);}).setNegativeButton(tr("Más tarde"),null).create();d.show();updatePrefs().edit().putString(key+"notified",id).apply();}
  String updateRepo(){String repo=getSharedPreferences("ui",MODE_PRIVATE).getString("updateRepo","").trim();return repo.isEmpty()?OnlineUpdates.DEFAULT_REPO:repo;}
  void onlineSettings(){
@@ -377,13 +387,14 @@ public class MainActivity extends Activity {
  });
  primary("Buscar actualización en Internet",()->onlineCheck(true));
  button("Ver publicaciones en GitHub",()->web("https://github.com/"+updateRepo()+"/releases"));
+ text("Las instalaciones beta reciben versiones beta y estables. Las versiones estables solo reciben actualizaciones estables.",13,MUTED,false);
  text("La descarga se realiza solo con tu aprobación. Antes de guardarla se comprueba el paquete, la firma y la versión. Android solicita la instalación manual.",13,MUTED,false);
  }
  void onlineCheck(boolean manual){
  String repo=updateRepo();if(!OnlineUpdates.repoValid(repo)){if(manual)toast("Configura primero un repositorio público.");return;}
- if(updateBusy){if(manual){manualRequested=true;toast("Buscando actualizaciones…");}return;}updateBusy=true;manualRequested=manual;
+ if(updateBusy){if(manual){if(!updateDownloading)manualRequested=true;toast(updateDownloading?"Descargando y verificando…":"Buscando actualizaciones…");}return;}updateBusy=true;manualRequested=manual;
  String key=updateKey(repo);updatePrefs().edit().putLong(key+"attempt",System.currentTimeMillis()).apply();refreshUpdateStatus();if(manual)toast("Buscando actualizaciones…");
- new Thread(()->{try{String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;OnlineUpdates.Release r=OnlineUpdates.find(repo,current);
+ new Thread(()->{try{String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;ReleasePolicy.Asset r=OnlineUpdates.find(repo,current);
  runOnUiThread(()->{boolean wasManual=manualRequested;updateBusy=false;manualRequested=false;if(isFinishing()||isDestroyed())return;
  if(!repo.equals(updateRepo())){refreshUpdateStatus();maybeAutoCheck();return;}
  if(!wasManual&&!autoUpdates()){refreshUpdateStatus();return;}
@@ -392,15 +403,16 @@ public class MainActivity extends Activity {
  pendingUpdate=r;pendingRepo=repo;pendingManual=wasManual;showPendingUpdate();});
  }catch(Exception ex){runOnUiThread(()->{boolean wasManual=manualRequested;updateBusy=false;manualRequested=false;if(isFinishing()||isDestroyed())return;refreshUpdateStatus();if(wasManual&&repo.equals(updateRepo()))toast("No se pudo consultar GitHub. Revisa la conexión y el repositorio.");if(!repo.equals(updateRepo()))maybeAutoCheck();});}}).start();
  }
- void downloadUpdate(OnlineUpdates.Release r){if(updateBusy)return;updateBusy=true;toast("Descargando y verificando…");
+ void downloadUpdate(ReleasePolicy.Asset r){if(updateBusy)return;updateBusy=true;updateDownloading=true;refreshUpdateStatus();toast("Descargando y verificando…");
  new Thread(()->{File tmp=null;try{tmp=OnlineUpdates.download(this,r);android.content.pm.PackageInfo info=OnlineUpdates.verify(this,tmp);
- if(info.getLongVersionCode()<=getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode()){tmp.delete();runOnUiThread(()->{updateBusy=false;toast("La versión no es más reciente.");});return;}
+ android.content.pm.PackageInfo installedInfo=getPackageManager().getPackageInfo(getPackageName(),0);
+ if(!ReleasePolicy.actualVersionMatches(r.version,info.versionName,installedInfo.versionName,info.getLongVersionCode(),installedInfo.getLongVersionCode()))throw new SecurityException("Version mismatch");
  android.content.ContentValues v=new android.content.ContentValues();v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,r.name);v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/vnd.android.package-archive");v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download/Android Commander");v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,1);
  Uri dst=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,v);if(dst==null)throw new IOException();
- try{try(InputStream in=new FileInputStream(tmp);OutputStream out=getContentResolver().openOutputStream(dst)){if(out==null)throw new IOException();OnlineUpdates.copy(in,out,OnlineUpdates.LIMIT);}v.clear();v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);getContentResolver().update(dst,v,null,null);}catch(Exception ex){getContentResolver().delete(dst,null,null);throw ex;}
- runOnUiThread(()->{updateBusy=false;if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(tr("Actualización verificada")).setMessage(info.versionName+"\n\n"+tr("APK guardada en Descargas/Android Commander. Ábrela con el instalador de Android para actualizar.")).setPositiveButton(tr("Abrir Descargas"),(d,w)->{try{startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));}catch(Exception e){toast("Abre Descargas desde tu gestor de archivos.");}}).setNegativeButton(tr("Cerrar"),null).show();});
- }catch(SecurityException ex){runOnUiThread(()->{updateBusy=false;toast("La APK no supera la comprobación de seguridad.");});}
- catch(Exception ex){runOnUiThread(()->{updateBusy=false;toast("No se pudo descargar o verificar la APK.");});}
+ try{try(InputStream in=new FileInputStream(tmp);OutputStream out=getContentResolver().openOutputStream(dst)){if(out==null)throw new IOException();if(OnlineUpdates.copy(in,out,OnlineUpdates.LIMIT)!=r.size)throw new IOException("Copy size mismatch");}v.clear();v.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);if(getContentResolver().update(dst,v,null,null)!=1)throw new IOException("Could not finalize download");}catch(Exception ex){getContentResolver().delete(dst,null,null);throw ex;}
+ runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(tr("Actualización verificada")).setMessage(info.versionName+"\n\n"+tr("APK guardada en Descargas/Android Commander. Ábrela con el instalador de Android para actualizar.")).setPositiveButton(tr("Abrir Descargas"),(d,w)->{try{startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));}catch(Exception e){toast("Abre Descargas desde tu gestor de archivos.");}}).setNegativeButton(tr("Cerrar"),null).show();});
+ }catch(SecurityException ex){runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();toast("La APK no supera la comprobación de seguridad.");});}
+ catch(Exception ex){runOnUiThread(()->{updateBusy=false;updateDownloading=false;refreshUpdateStatus();toast("No se pudo descargar o verificar la APK.");});}
  finally{if(tmp!=null)tmp.delete();}}).start();
  }
 
@@ -458,7 +470,7 @@ public class MainActivity extends Activity {
  String asset(String name)throws IOException{try(InputStream in=getAssets().open(name);ByteArrayOutputStream o=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)o.write(b,0,n);return o.toString("UTF-8");}}
  String preparationCommand(String mode) throws IOException {
  StringBuilder b=new StringBuilder("set -e\numask 077\nmkdir -p "+BASE+"\n");
- for(String name:new String[]{"start.sh","stop.sh","find-port.js","reconnect.sh","toolkit.sh","setup.sh","adb-common.sh","probe.sh"}){
+ for(String name:new String[]{"start.sh","stop.sh","find-port.js","reconnect.sh","toolkit.sh","setup.sh","adb-common.sh","session-common.sh","probe.sh"}){
  b.append("tmp=$(mktemp ").append(BASE).append("/").append(name).append(".XXXXXX)\ncat > \"$tmp\" <<'AC_ASSET_END'\n").append(asset(name)).append("\nAC_ASSET_END\nchmod 700 \"$tmp\"\nmv -f \"$tmp\" ").append(BASE).append("/").append(name).append("\n");
  }
  b.append("bash "+BASE+"/setup.sh").append(mode.isEmpty()?"":" "+mode);
@@ -468,16 +480,20 @@ public class MainActivity extends Activity {
  void prepareMode(String mode,String label){try{run("(\n"+preparationCommand(mode)+"\n)",label);}catch(IOException e){toast("No se pudieron leer los scripts");}}
  void confirmRepairAdb(){new AlertDialog.Builder(this).setTitle(tr("Reparar solo ADB")).setMessage(tr("Revisa android-tools y los scripts de conexión. Puede descargar componentes; no reinstala RDC ni elimina tus claves ADB.")).setPositiveButton(tr("Reparar"),(d,w)->prepareMode("--adb-only","Reparar solo ADB")).setNegativeButton(tr("Cancelar"),null).show();}
  String ensurePreparation(String mode) throws IOException {
- String check="[ -r "+BASE+"/start.sh ] && [ -r "+BASE+"/reconnect.sh ] && [ -r "+BASE+"/adb-common.sh ] && command -v flock >/dev/null";
- if(!mode.equals("--without-adb"))check+=" && [ -f "+BASE+"/ready-adb-v5 ] && command -v adb >/dev/null && timeout 3 adb version >/dev/null 2>&1";
- if(!mode.equals("--adb-only"))check+=" && [ -f "+BASE+"/ready-rdc-v5 ] && command -v node >/dev/null && command -v npm >/dev/null && [ -r "+BASE+"/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js ]";
+ String check="[ -r "+BASE+"/start.sh ] && [ -r "+BASE+"/reconnect.sh ] && [ -r "+BASE+"/adb-common.sh ] && [ -r "+BASE+"/session-common.sh ] && command -v flock >/dev/null";
+ if(!mode.equals("--without-adb"))check+=" && [ -f "+BASE+"/ready-adb-v6 ] && command -v adb >/dev/null && timeout 3 adb version >/dev/null 2>&1";
+ if(!mode.equals("--adb-only"))check+=" && [ -f "+BASE+"/ready-rdc-v6 ] && command -v node >/dev/null && command -v npm >/dev/null && [ -r "+BASE+"/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js ]";
  return "if ! ( "+check+" ); then\n  (\n"+preparationCommand(mode)+"\n  ) || exit 1\nfi\n";
  }
  void startCommander(){startCommander(false);}
- void startCommander(boolean recovery){try{run(ensurePreparation(recovery?"--without-adb":"")+"bash "+BASE+"/start.sh"+(recovery?" --without-adb":""),"Iniciar Android Commander");}catch(IOException e){toast("No se pudieron leer los scripts");}}
+ void startCommander(boolean recovery){try{
+ String token=java.util.UUID.randomUUID().toString();
+ String command=asset("session-common.sh")+"\numask 077\ntoken="+token+"\nrequest_open \"$token\" \"$BASHPID\" || exit 1\ntrap 'request_close \"$token\"' EXIT\n"+ensurePreparation(recovery?"--without-adb":"")+"request_live \"$token\" || { echo 'Inicio cancelado.'; exit 0; }\nbash "+BASE+"/start.sh --request "+token+(recovery?" --without-adb":"");
+ run(command,"Iniciar Android Commander");
+ }catch(IOException e){toast("No se pudieron leer los scripts");}}
  void reconnectAdb(){connectAdb(0);}
  void connectAdb(int port){try{run(ensurePreparation("--adb-only")+"bash "+BASE+"/reconnect.sh"+(port>0?" --port "+port:""),"Reconectar ADB");}catch(IOException e){toast("No se pudieron leer los scripts");}}
- void stopCommander(){run("if [ -r "+BASE+"/stop.sh ]; then bash "+BASE+"/stop.sh; else echo 'No hay una sesión iniciada desde esta APK. Si usas el widget anterior, cierra RDC desde la notificación de Termux.'; fi","Detener Android Commander");}
+ void stopCommander(){try{run(asset("session-common.sh")+"\n"+asset("stop.sh"),"Detener Android Commander");}catch(IOException e){toast("No se pudieron leer los scripts");}}
  void diagnostic(String action,String label){try{run(ensurePreparation("--adb-only")+"bash "+BASE+"/toolkit.sh "+action,label);}catch(IOException e){toast("No se pudieron leer los scripts");}}
  void portDialog(boolean pair){
  EditText e=new EditText(this);e.setSingleLine(true);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);e.setHint("12345 / 192.168.1.2:12345");
@@ -490,5 +506,5 @@ public class MainActivity extends Activity {
  Intent i=new Intent("com.termux.RUN_COMMAND");i.setClassName("com.termux","com.termux.app.RunCommandService");
  i.putExtra("com.termux.RUN_COMMAND_PATH",ROOT+"/usr/bin/bash");i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS",new String[]{"-lc","(\n"+cmd+"\n)\nr=$?; echo; echo \"Resultado: $r\"; read -r -p 'Pulsa Intro para cerrar.' _; exit \"$r\""});
  i.putExtra("com.termux.RUN_COMMAND_WORKDIR",ROOT+"/home");i.putExtra("com.termux.RUN_COMMAND_BACKGROUND",false);i.putExtra("com.termux.RUN_COMMAND_SESSION_ACTION","0");i.putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL",label);
- try{startService(i);invalidateProbe();toast("Orden enviada a Termux. Revisa su notificación si no se abre.");}catch(Exception ex){toast("Termux no aceptó la orden. Revisa los permisos y la integración.");}}
+ try{startService(i);if(label.equals("Iniciar Android Commander")||label.equals("Detener Android Commander"))sessionWatchUntil=android.os.SystemClock.elapsedRealtime()+90000;invalidateProbe();toast("Orden enviada a Termux. Revisa su notificación si no se abre.");}catch(Exception ex){toast("Termux no aceptó la orden. Revisa los permisos y la integración.");}}
 }

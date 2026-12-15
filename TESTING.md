@@ -98,3 +98,13 @@ Para informar de un fallo: indica versi√≥n de Android, fabricante/modelo, versi√
 - Choose recovery mode without ADB and confirm Node/RDC preparation can complete without installing android-tools. Full start still requires an authorized ADB shell and explicit user approval.
 - While reconnect/start is running, repeat the action in another Termux session: the new request should report that one is already in progress. Stop the app-owned session normally and confirm subsequent starts work.
 - Simulate restrictive mDNS/network interface access: only confirmed local advertisements are used, and manual connection is always available. Device and manufacturer behaviour remains to be verified.
+
+## 0.9.8 session and update acceptance
+
+- Run `bash tests/session-test.sh` (isolated Node fixture, no real RDC or Android access). Verify cancel-before-preparation and cancel-during-reconnect, one start at a time, confirmed stop, unexpected exit, wakelock release, and rejection of an unrelated PID.
+- On the physical device, cancel a pending start in split-screen, stop after a successful start, and try an interrupted connection. Verify the dashboard shows starting/stopping/interrupted/ended as appropriate and does not infer a working remote connection from a local process. No automatic restart after interruption or reboot. While Home/Diagnostics is visible, check that start/stop transitions are polled briefly even when continuous mode is off.
+- Upgrade from 0.9.7 with old scripts or a pre-existing app-owned session. Keep the keys and account, and verify that the legacy process is shown as such and can be stopped only when its exact command line matches.
+- Run all seven Java suites plus the shell and JS tests. ReleasePolicyTest exercises draft/unuploaded assets, stable/beta selection, size and digest, exact repository/tag/asset URL and redirect hosts, versionName and versionCode mismatch.
+- On a disposable signed installation, verify downloaded APK identity, certificate, advertised version and new versionCode; wrong signer, altered bytes, wrong name, incomplete transfer and downgraded APK must be rejected. Check with an actual release asset before distribution.
+
+The install-and-upgrade CI workflow exercises the actual 0.9.7 source followed by the current APK using ephemeral test certificates in an Android API 35 emulator. It verifies Android rejection of the wrong signer and a downgrade; this does not replace testing the online app downloader or a real signed distribution upgrade.

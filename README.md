@@ -4,7 +4,7 @@
 
 Android Commander is an independent, unofficial Android application for authorized remote access to your own Android device using Termux, wireless ADB and Desktop Commander Remote.
 
-**Status:** experimental beta (0.9.7-beta, development). Android 11+; tested on a REDMAGIC running Android 16. Other manufacturers and fresh installations require testing.
+**Status:** experimental beta (0.9.8-beta, development). Android 11+; tested on a REDMAGIC running Android 16. Other manufacturers and fresh installations require testing.
 
 [Español](README.es.md) · [Security](SECURITY.md) · [Build and release](RELEASE.md)
 

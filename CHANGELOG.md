@@ -1,3 +1,11 @@
+# 0.9.8-beta — unreleased / en desarrollo
+
+- Track an explicitly requested RDC start through preparation and connection; stop cancels pending requests, including starts that have not yet launched Node.
+- Separate local starting/running/stopping/interrupted/ended/legacy states; verify PID start time and exact process arguments before signalling. Confirm exit rather than merely reporting that a signal was sent.
+- Keep minimal private session outcome metadata and expose the local state in diagnostics; release the wakelock on supervisor exit. Never automatically restart RDC or bypass ADB authorization.
+- Validate release asset state, size, URL/repo/tag, digest format and version before presenting a GitHub update. Match the downloaded APK version with the advertised version, verify package/signers/versionCode, and check final saved byte count.
+- Stable installs see only stable releases; beta installs can advance to either channel. Add isolated session, update policy and digest tests to CI.
+
 # 0.9.7-beta — unreleased / en desarrollo
 
 - Distinguish missing/unusable ADB, missing Node.js/npm, failed ADB server and a disconnected or unverified Android connection. Show a targeted repair action.

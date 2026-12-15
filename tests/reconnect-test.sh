@@ -68,7 +68,7 @@ chmod +x "$tmp/bin/"*
 fail() { echo "FAILED: $*" >&2; exit 1; }
 reset() { rm -f "$STATE" "$base/port"; : > "$LOG"; export SCENARIO="$1"; }
 reconnect() { mkdir -p "$base"; bash "$base/reconnect.sh" "$@"; }
-probe() { cat "$base/adb-common.sh" "$base/probe.sh" | bash; }
+probe() { cat "$base/adb-common.sh" "$base/session-common.sh" "$base/probe.sh" | bash; }
 
 reset existing
 reconnect
@@ -119,13 +119,13 @@ reset existing
 
 reset existing
 bash "$base/setup.sh" --adb-only
-[[ -e "$base/ready-adb-v5" && ! -e "$base/ready-rdc-v5" ]] || fail adb-mode
+[[ -e "$base/ready-adb-v6" && ! -e "$base/ready-rdc-v6" ]] || fail adb-mode
 ! grep -q '^npm ' "$LOG" || fail npm-adb-only
-rm -f "$base/ready-adb-v5"
+rm -f "$base/ready-adb-v6"
 reset missing
 rdc="$base/rdc/node_modules/@wonderwhy-er/desktop-commander/dist/index.js"
 mkdir -p "$(dirname "$rdc")"; touch "$rdc"
 bash "$base/setup.sh" --without-adb
-[[ ! -e "$base/ready-adb-v5" && -e "$base/ready-rdc-v5" ]] || fail recovery-mode
+[[ ! -e "$base/ready-adb-v6" && -e "$base/ready-rdc-v6" ]] || fail recovery-mode
 ! grep -Eq '^(version|start-server|devices|connect|pkg .*android-tools)' "$LOG" || fail recovery-adb
 echo RECONNECT_TESTS_OK

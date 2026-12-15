@@ -10,8 +10,20 @@ final class ProbeState {
   }
   return result;
  }
+ static int session(String out){
+  if(out==null)return -1;int value=-1;
+  for(String line:out.split("\\r?\\n")){
+   if(!line.startsWith("SESSION="))continue;
+   if(value!=-1||!line.matches("SESSION=[0-6]"))return -1;
+   value=line.charAt(8)-'0';
+  }
+  return value;
+ }
+ static boolean sessionConsistent(int state,int rdc){
+  return state>=0&&state<=6&&(rdc==0||rdc==1)&&(state==3||(rdc==1)==(state==2||state==6));
+ }
  static boolean complete(String out){int adb=flag(out,"ADB"),tool=flag(out,"ADB_TOOL"),server=flag(out,"ADB_SERVER"),node=flag(out,"NODE_TOOL");
-  return flag(out,"PREP")>=0&&flag(out,"RDC")>=0&&adb>=0&&tool>=0&&server>=0&&node>=0&&adb<=server&&server<=tool;}
+  return flag(out,"PREP")>=0&&sessionConsistent(session(out),flag(out,"RDC"))&&adb>=0&&tool>=0&&server>=0&&node>=0&&adb<=server&&server<=tool;}
  static boolean recent(long received,long now){return received>0&&received<=now&&now-received<30000;}
  static boolean fresh(String out,int exit,long requested,long completed,long received,long now){
   return exit==0&&requested>0&&requested==completed&&recent(received,now)&&complete(out);
