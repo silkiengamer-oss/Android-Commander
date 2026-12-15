@@ -31,12 +31,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install Android test SDK
+      - name: Prepare compile SDK
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:?}"
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -f "$sdk/platforms/android-35/android.jar" ]]; then "$manager" "platforms;android-35"; fi
+          if [[ ! -x "$sdk/build-tools/35.0.0/aapt2" ]]; then "$manager" "build-tools;35.0.0"; fi
       - name: Compile prior and current APKs with disposable test identities
         shell: bash
         run: |
@@ -66,6 +68,45 @@ jobs:
           "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/current.apk build/smoke/current/aligned.apk
           "$tools/apksigner" sign --ks build/smoke/other.p12 --ks-pass pass:test-only-android --out build/smoke/wrong-signer.apk build/smoke/current/aligned.apk
           for apk in previous current wrong-signer; do "$tools/apksigner" verify "build/smoke/$apk.apk"; done
+      - name: Check disposable APK signing identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer="${ANDROID_HOME:?}/build-tools/35.0.0/apksigner"
+          fingerprint() {
+            "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+          }
+          prior=$(fingerprint build/smoke/previous.apk)
+          current=$(fingerprint build/smoke/current.apk)
+          wrong=$(fingerprint build/smoke/wrong-signer.apk)
+          test -n "$prior"
+          test -n "$wrong"
+          test "$prior" = "$current"
+          test "$prior" != "$wrong"
+      - name: Prepare emulator and system image with bounded retries
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          install_with_retry() {
+            local package="$1"
+            for attempt in 1 2 3; do
+              if "$manager" "$package"; then return 0; fi
+              echo "SDK package download failed: $package (attempt $attempt/3)"
+              if [[ "$attempt" != 3 ]]; then sleep 5; fi
+            done
+            return 1
+          }
+          if [[ ! -x "$sdk/platform-tools/adb" ]]; then install_with_retry platform-tools; fi
+          if [[ ! -x "$sdk/emulator/emulator" ]] || ! "$sdk/emulator/emulator" -version; then
+            install_with_retry emulator
+          fi
+          if [[ ! -f "$sdk/system-images/android-35/google_apis/x86_64/system.img" ]]; then
+            install_with_retry 'system-images;android-35;google_apis;x86_64'
+          fi
+          test -x "$sdk/emulator/emulator"
+          test -f "$sdk/system-images/android-35/google_apis/x86_64/system.img"
       - name: Start clean emulator
         shell: bash
         run: |
@@ -123,4 +164,4 @@ jobs:
           echo "In-place upgrade, wrong-signer/downgrade rejection and post-upgrade UI verified."
       - name: Stop emulator
         if: always()
-        run: '"${ANDROID_HOME}/platform-tools/adb" emu kill || true'
+        run: 'if [[ -x "${ANDROID_HOME}/platform-tools/adb" ]]; then "${ANDROID_HOME}/platform-tools/adb" emu kill || true; fi'
