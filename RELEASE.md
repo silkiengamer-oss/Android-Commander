@@ -4,17 +4,18 @@ Proyecto independiente para Android 11+, Termux, ADB inalámbrico y Desktop Comm
 
 ## Estado actual
 - Repositorio: https://github.com/silkiengamer-oss/Android-Commander
-- Release pública: v0.8.0-beta.
-- Candidata en desarrollo: 0.9.10-beta, versionCode 20. Aún no publicada ni validada en un dispositivo real; 0.9.9 superó la actualización, la parada/reanudación RDC y la reconexión ADB en REDMAGIC Android 16.
-- La beta pública 0.8 y una APK local 0.9.5 tienen el mismo certificado público. Mantener la identidad de firma original (SIGNING.md).
+- [Pre-release pública experimental: v0.9.10-beta](https://github.com/silkiengamer-oss/Android-Commander/releases/tag/v0.9.10-beta), versionCode 20. Origen exacto: `ef9c5f605cf9e2bd491ca0e354970653d97a95c1`.
+- La publicación fue aprobada por el responsable y creada desde la APK firmada localmente, tras comprobar el borrador y descargar de nuevo sus activos. El SHA-256 público, descargado e instalado coincide: `8ee54dc8d31f497f4535edba99cae9285906e1464be59dc9e6adb32866800f7e`.
+- Actualización real de 0.9.9 a 0.9.10 desde GitHub en REDMAGIC Android 16 confirmada: instalación previa y permisos conservados, ADB/RDC operativos y botón de estado duplicado corregido. La comprobación manual del recibo antes de instalar queda pendiente en el dispositivo.
+- Mantener la identidad de firma original (SIGNING.md). No declarar compatibilidad estable ni universal con estas pruebas limitadas.
 
 ## Puerta de calidad
 - [ ] Revisar código, licencias y cambios.
 - [ ] Verificar copia de recuperación cifrada de la clave original bajo control del responsable.
-- [ ] Compilar desde el commit revisado, comprobar el candidato, firmar localmente y verificar certificado, paquete, versión y checksum final.
-- [ ] Probar actualización sin desinstalación en un dispositivo real con Termux preparado.
+- [x] Compilar desde el commit revisado, comprobar el candidato, firmar localmente y verificar certificado, paquete, versión y checksum final (0.9.10-beta).
+- [x] Probar actualización sin desinstalación en un dispositivo real con Termux preparado (REDMAGIC Android 16, 0.9.9 → 0.9.10).
 - [ ] Probar permisos denegados, preparación incompleta, desconexión/reconexión ADB, inicio, parada y revocación RDC.
-- [ ] Probar descarga, verificación de APK guardada y rechazo de APK antigua, alterada o firmada con otro certificado.
+- [ ] Completar pruebas de descarga: la descarga real, digest final e instalación se verificaron; la comprobación manual del recibo antes de instalar y los fallos de red quedan pendientes en dispositivo real. Rechazo de APK antigua, misma versión y truncada comprobado previamente en el móvil; firma incorrecta y manipulación verificadas en emulador.
 - [ ] Ampliar matriz de fabricantes y versiones antes de declarar compatibilidad estable.
 - [ ] Habilitar canal privado de reporte de vulnerabilidades.
 
