@@ -52,7 +52,7 @@ jobs:
           tools="$sdk/build-tools/35.0.0"
           platform="$sdk/platforms/android-35/android.jar"
           mkdir -p build/smoke/prior
-          git archive 1d3001fd248bdd5621f2ed574761494b029ae762 | tar -x -C build/smoke/prior
+          git archive c7b59c1b3895616077765ec44109b8c9336798c4 | tar -x -C build/smoke/prior
           compile_apk() {
             local src="$1" out="$2"
             mkdir -p "$out/classes" "$out/dex"
@@ -198,7 +198,7 @@ jobs:
           "$adb" shell am instrument -w -r -e mode seed app.androidcommander.citest/.VerifierInstrumentation | tee build/smoke/seed.log
           grep -Fq 'AC_INSTRUMENTATION_OK seed' build/smoke/seed.log
           "$adb" shell dumpsys package app.androidcommander.local > build/smoke/package.txt
-          grep -q 'versionCode=17 ' build/smoke/package.txt
+          grep -q 'versionCode=19 ' build/smoke/package.txt
           "$adb" shell am start -W -n app.androidcommander.local/.MainActivity
           sleep 3
           if "$adb" install -r build/smoke/wrong-signer.apk > build/smoke/wrong-signer.log 2>&1; then
@@ -206,11 +206,11 @@ jobs:
           fi
           grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' build/smoke/wrong-signer.log
           "$adb" shell dumpsys package app.androidcommander.local > build/smoke/package.txt
-          grep -q 'versionCode=17 ' build/smoke/package.txt
+          grep -q 'versionCode=19 ' build/smoke/package.txt
           "$adb" install -r build/smoke/current.apk
           "$adb" shell dumpsys package app.androidcommander.local > build/smoke/package.txt
           current_code=$(sed -n 's/.*android:versionCode="\([0-9][0-9]*\)".*/\1/p' AndroidManifest.xml)
-          test "$current_code" -gt 17
+          test "$current_code" -gt 19
           grep -q "versionCode=$current_code " build/smoke/package.txt
           if "$adb" install -r build/smoke/previous.apk > build/smoke/downgrade.log 2>&1; then
             echo "Unexpected acceptance of downgrade"; exit 1

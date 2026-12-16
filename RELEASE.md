@@ -5,7 +5,7 @@ Proyecto independiente para Android 11+, Termux, ADB inalámbrico y Desktop Comm
 ## Estado actual
 - Repositorio: https://github.com/silkiengamer-oss/Android-Commander
 - Release pública: v0.8.0-beta.
-- Candidata en desarrollo: 0.9.9-beta, versionCode 19. Aún no publicada ni validada en un dispositivo real.
+- Candidata en desarrollo: 0.9.10-beta, versionCode 20. Aún no publicada ni validada en un dispositivo real; 0.9.9 superó la actualización, la parada/reanudación RDC y la reconexión ADB en REDMAGIC Android 16.
 - La beta pública 0.8 y una APK local 0.9.5 tienen el mismo certificado público. Mantener la identidad de firma original (SIGNING.md).
 
 ## Puerta de calidad

@@ -1,6 +1,8 @@
 package app.androidcommander.local;
 final class ConnectionHealth {
  enum State {NO_TERMUX,NO_PERMISSION,UNKNOWN,ADB_MISSING,NODE_MISSING,ADB_SERVER_ERROR,NEED_SETUP,NO_ADB,RDC_ONLY,ADB_ONLY,STARTING,STOPPING,SESSION_FAILED,READY}
+ // The auxiliary refresh is needed only when the primary diagnostics action does something else.
+ static boolean diagnosticsPrimaryRefresh(State state){return state==State.UNKNOWN||state==State.STOPPING||state==State.READY;}
  private static boolean binary(int value){return value==0||value==1;}
  static State assess(boolean termux,boolean permission,boolean known,int prep,int rdc,int adb,int adbTool,int nodeTool,int server,int session){
   if(!termux)return State.NO_TERMUX;

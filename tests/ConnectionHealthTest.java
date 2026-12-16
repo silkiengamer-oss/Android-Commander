@@ -22,6 +22,8 @@ public class ConnectionHealthTest {
   check(ConnectionHealth.assess(true,true,true,1,0,1,1,1,1,4),ConnectionHealth.State.SESSION_FAILED);
   check(ConnectionHealth.assess(true,true,true,1,1,1,1,1,1,1),ConnectionHealth.State.UNKNOWN);
   check(ConnectionHealth.assess(true,true,true,1,1,1,1,1,1,6),ConnectionHealth.State.READY);
+  java.util.EnumSet<ConnectionHealth.State> refresh=java.util.EnumSet.of(ConnectionHealth.State.UNKNOWN,ConnectionHealth.State.STOPPING,ConnectionHealth.State.READY);
+  for(ConnectionHealth.State state:ConnectionHealth.State.values())if(ConnectionHealth.diagnosticsPrimaryRefresh(state)!=refresh.contains(state))throw new AssertionError("Diagnostics refresh action: "+state);
   System.out.println("CONNECTION_HEALTH_TESTS_OK");
  }
 }

@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
  static final String ROOT="/data/data/com.termux/files";
  static final String BASE="$HOME/.android-commander-app";
  static final int BG=0xff0c141c, PANEL=0xff15232f, FG=0xffedf5f7, SUB=0xffa6bfc4, ACC=0xff5eead4;
- static final String VERSION="0.9.9-beta";
+ static final String VERSION="0.9.10-beta";
  LinearLayout page;
  ScrollView scroll;
  TextView setupProgress,setupNext;
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
  int tab=0; Button[] tabs=new Button[4]; LinearLayout content; TextView batteryStatus;
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  GradientDrawable shape(int fill,int stroke,int r){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(r));d.setStroke(dp(1),stroke);return d;}
- void render(){page.animate().cancel();page.setAlpha(1f);page.removeAllViews();content=page;status=null;batteryStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;autoUpdateStatus=null;savedUpdateButton=null;connectionAdvice=null;connectionDetails=null;connectionAction=null;homeTitle=null;homeHint=null;homeFreshness=null;homePrep=null;homeAdb=null;homeRdc=null;homeAction=null;homeStart=null;homeStop=null;homeReconnect=null;homeRefresh=null;screenRate=null;
+ void render(){page.animate().cancel();page.setAlpha(1f);page.removeAllViews();content=page;status=null;batteryStatus=null;metricsLabel=null;thermalLabel=null;graph=null;checklist=null;noticeLabel=null;setupProgress=null;setupNext=null;setupBar=null;autoUpdateStatus=null;savedUpdateButton=null;connectionAdvice=null;connectionDetails=null;connectionAction=null;connectionRefresh=null;homeTitle=null;homeHint=null;homeFreshness=null;homePrep=null;homeAdb=null;homeRdc=null;homeAction=null;homeStart=null;homeStop=null;homeReconnect=null;homeRefresh=null;screenRate=null;
  for(int i=0;i<tabs.length;i++){tabs[i].setSelected(i==tab);tabs[i].setTextColor(i==tab?BG:MUTED);tabs[i].setBackground(shape(i==tab?ACC:PANEL,i==tab?ACC:LINE,12));}
  if(tab==0)home();else if(tab==1)prepare();else if(tab==2)diagnostics();else preferences();refreshStatus();}
  void navigate(int target){if(tab==target)return;tab=target;render();scroll.scrollTo(0,0);
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
  primary("Volver a Inicio",()->{tab=0;render();});
  }
  TextView connectionAdvice,connectionDetails;
- Button connectionAction;
+ Button connectionAction,connectionRefresh;
  ConnectionHealth.State connectionHealth(){
   boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED;
   android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
@@ -203,25 +203,26 @@ public class MainActivity extends Activity {
   }
  }
  String connectionActionLabel(ConnectionHealth.State state){
+  if(ConnectionHealth.diagnosticsPrimaryRefresh(state))return "Actualizar estado";
   switch(state){
    case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:return "Revisar preparación";
    case ADB_MISSING:return "Reparar solo ADB";
    case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:return "Reconectar ADB";
    case STARTING:return "Cancelar inicio";
    case ADB_ONLY:case SESSION_FAILED:return "Volver a Inicio";
-   default:return "Actualizar estado";
+   default:throw new AssertionError(state);
   }
  }
  void connectionHelp(){
   card("CENTRO DE AYUDA","Estado y recuperación","Detecta el siguiente paso sin borrar datos ni cambiar permisos automáticamente.");
   connectionAdvice=text("",17,ACC,true);connectionDetails=text("",14,FG,false);
   connectionAction=new Button(this);connectionAction.setAllCaps(false);connectionAction.setTextColor(BG);connectionAction.setBackground(shape(ACC,ACC,12));connectionAction.setMinHeight(dp(48));content.addView(connectionAction,new LinearLayout.LayoutParams(-1,-2));
-  button("Actualizar estado",()->requestProbe(true));
+  connectionRefresh=action("Actualizar estado",()->requestProbe(true),false);
   button("Copiar resumen de diagnóstico",()->copyConnectionReport());
   text("El resumen no incluye códigos de vinculación, direcciones IP, credenciales ni registros privados.",12,MUTED,false);
   refreshConnectionHelp();
  }
- void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state))+"\n"+probeCaption(telemetry(),probeKnown(telemetry()),probePending(telemetry())));connectionAction.setText(tr(connectionActionLabel(state)));connectionAction.setOnClickListener(v->{switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case STARTING:confirmStop();break;case ADB_ONLY:case SESSION_FAILED:navigate(0);break;default:requestProbe(true);}});}
+ void refreshConnectionHelp(){if(connectionAdvice==null||connectionDetails==null||connectionAction==null||connectionRefresh==null)return;ConnectionHealth.State state=connectionHealth();connectionAdvice.setText(tr(connectionTitle(state)));connectionAdvice.setTextColor(state==ConnectionHealth.State.READY?ACC:AMBER);connectionDetails.setText(tr(connectionHint(state))+"\n"+probeCaption(telemetry(),probeKnown(telemetry()),probePending(telemetry())));connectionAction.setText(tr(connectionActionLabel(state)));connectionRefresh.setVisibility(ConnectionHealth.diagnosticsPrimaryRefresh(state)?View.GONE:View.VISIBLE);connectionAction.setOnClickListener(v->{switch(state){case NO_TERMUX:case NO_PERMISSION:case NODE_MISSING:case NEED_SETUP:navigate(1);break;case ADB_MISSING:confirmRepairAdb();break;case ADB_SERVER_ERROR:case NO_ADB:case RDC_ONLY:reconnectAdb();break;case STARTING:confirmStop();break;case ADB_ONLY:case SESSION_FAILED:navigate(0);break;default:requestProbe(true);}});}
  void copyConnectionReport(){
   android.content.SharedPreferences p=telemetry();boolean known=probeKnown(p);String out=p.getString("output","");
   boolean termux=installed(),permission=termux&&checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED,battery=false;

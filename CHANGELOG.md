@@ -1,3 +1,10 @@
+# 0.9.10-beta — release candidate / candidata
+
+- Show only one “Refresh status” action in Diagnostics when the contextual primary action already refreshes the connection; retain a separate refresh action when the primary action provides recovery guidance.
+- Keep the existing package, distribution certificate, permissions, Termux scripts and update policy. Increment versionCode to 20 for an in-place update from 0.9.9-beta.
+- Add regression coverage for all diagnostic connection states; exercise the actual 0.9.9-to-0.9.10 upgrade in the disposable Android emulator.
+- This candidate is intended for the real-device GitHub download, saved receipt and user-confirmed installer acceptance test. Do not treat the end-to-end online flow as verified until that test succeeds.
+
 # 0.9.9-beta — release candidate / candidata
 
 - Save verified update receipts and recheck downloaded APKs without downloading them again; validate the final MediaStore copy before exposing it in Downloads.
