@@ -16,9 +16,8 @@ final class SessionNotice {
  static void cancel(Context c){c.getSystemService(NotificationManager.class).cancel(ID);}
  static void update(Context c,String out,int exit,long received){
  if(!enabled(c)||!allowed(c)){cancel(c);return;}
- if(exit!=0||System.currentTimeMillis()-received>30000||!out.contains("PREP="))return;
- boolean rdc=false,adb=false;
- for(String line:out.split("\\r?\\n")){if(line.equals("RDC=1"))rdc=true;if(line.equals("ADB=1"))adb=true;}
+ if(exit!=0||!ProbeState.complete(out)||!ProbeState.recent(received,System.currentTimeMillis())){cancel(c);return;}
+ boolean rdc=ProbeState.flag(out,"RDC")==1,adb=ProbeState.flag(out,"ADB")==1;
  if(!rdc){cancel(c);return;}
  NotificationManager manager=c.getSystemService(NotificationManager.class);
  NotificationChannel channel=new NotificationChannel(CHANNEL,tr(c,"Estado de conexión"),NotificationManager.IMPORTANCE_LOW);

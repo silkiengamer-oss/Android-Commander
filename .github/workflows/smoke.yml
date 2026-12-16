@@ -1,4 +1,4 @@
-name: Android clean-install smoke test
+name: Android install and upgrade smoke test
 on:
   push:
     branches: [main]
@@ -8,6 +8,15 @@ on:
       - 'src/**'
       - 'res/**'
       - 'assets/**'
+      - 'tests/android/**'
+  pull_request:
+    paths:
+      - '.github/workflows/smoke.yml'
+      - 'AndroidManifest.xml'
+      - 'src/**'
+      - 'res/**'
+      - 'assets/**'
+      - 'tests/android/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,36 +24,131 @@ jobs:
   smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      ANDROID_SERIAL: emulator-5554
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install Android test SDK
+      - name: Prepare compile SDK
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:?}"
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-      - name: Compile and sign with disposable test identity
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -f "$sdk/platforms/android-35/android.jar" ]]; then "$manager" "platforms;android-35"; fi
+          if [[ ! -x "$sdk/build-tools/35.0.0/aapt2" ]]; then "$manager" "build-tools;35.0.0"; fi
+      - name: Compile prior and current APKs with disposable test identities
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:?}"
           tools="$sdk/build-tools/35.0.0"
           platform="$sdk/platforms/android-35/android.jar"
-          mkdir -p build/smoke/classes build/smoke/dex
-          "$tools/aapt2" compile --dir res -o build/smoke/resources.zip
-          "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A assets -o build/smoke/base.apk build/smoke/resources.zip
-          javac --release 8 -encoding UTF-8 -cp "$platform" -d build/smoke/classes src/app/androidcommander/local/*.java
-          jar cf build/smoke/classes.jar -C build/smoke/classes .
-          "$tools/d8" --min-api 30 --lib "$platform" --output build/smoke/dex build/smoke/classes.jar
-          (cd build/smoke/dex; jar uf ../base.apk classes.dex)
-          "$tools/zipalign" -f 4 build/smoke/base.apk build/smoke/aligned.apk
+          mkdir -p build/smoke/prior
+          git archive c7b59c1b3895616077765ec44109b8c9336798c4 | tar -x -C build/smoke/prior
+          compile_apk() {
+            local src="$1" out="$2"
+            mkdir -p "$out/classes" "$out/dex"
+            "$tools/aapt2" compile --dir "$src/res" -o "$out/resources.zip"
+            "$tools/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -A "$src/assets" -o "$out/base.apk" "$out/resources.zip"
+            javac --release 8 -encoding UTF-8 -cp "$platform" -d "$out/classes" "$src"/src/app/androidcommander/local/*.java
+            jar cf "$out/classes.jar" -C "$out/classes" .
+            "$tools/d8" --min-api 30 --lib "$platform" --output "$out/dex" "$out/classes.jar"
+            jar uf "$out/base.apk" -C "$out/dex" classes.dex
+            "$tools/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
+          }
+          compile_apk build/smoke/prior build/smoke/previous
+          compile_apk . build/smoke/current
+          # Ephemeral test identities ONLY; never distribute these APKs.
           keytool -genkeypair -alias ci-test -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable CI test" -keystore build/smoke/test.p12 -storetype PKCS12 -storepass test-only-android -keypass test-only-android
-          "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/test.apk build/smoke/aligned.apk
-          "$tools/apksigner" verify build/smoke/test.apk
+          keytool -genkeypair -alias ci-other -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Other disposable test" -keystore build/smoke/other.p12 -storetype PKCS12 -storepass test-only-android -keypass test-only-android
+          "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/previous.apk build/smoke/previous/aligned.apk
+          "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/current.apk build/smoke/current/aligned.apk
+          "$tools/apksigner" sign --ks build/smoke/other.p12 --ks-pass pass:test-only-android --out build/smoke/wrong-signer.apk build/smoke/current/aligned.apk
+          for apk in previous current wrong-signer; do "$tools/apksigner" verify "build/smoke/$apk.apk"; done
+      - name: Build isolated Android verification instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          tools="$sdk/build-tools/35.0.0"
+          platform="$sdk/platforms/android-35/android.jar"
+          mkdir -p build/smoke/instrument/{classes,dex,assets}
+          # Version-only fixture with the real current code; not an installable release candidate.
+          python3 - <<'PYFIXTURE'
+          import xml.etree.ElementTree as ET
+          android = "{http://schemas.android.com/apk/res/android}"
+          ET.register_namespace("android", android[1:-1])
+          manifest = ET.parse("AndroidManifest.xml")
+          root = manifest.getroot()
+          version = root.attrib[android+"versionName"]
+          suffix = "-beta" if version.endswith("-beta") else ""
+          parts = version.removesuffix("-beta").split(".")
+          parts[-1] = str(int(parts[-1]) + 1)
+          root.set(android+"versionName", ".".join(parts)+suffix)
+          root.set(android+"versionCode", str(int(root.attrib[android+"versionCode"])+1))
+          manifest.write("build/smoke/instrument/next-manifest.xml", encoding="utf-8", xml_declaration=True)
+          PYFIXTURE
+          "$tools/aapt2" link -I "$platform" --manifest build/smoke/instrument/next-manifest.xml -A assets -o build/smoke/instrument/next-base.apk build/smoke/current/resources.zip
+          jar uf build/smoke/instrument/next-base.apk -C build/smoke/current/dex classes.dex
+          "$tools/zipalign" -f 4 build/smoke/instrument/next-base.apk build/smoke/instrument/next-aligned.apk
+          "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/instrument/assets/next.apk build/smoke/instrument/next-aligned.apk
+          "$tools/apksigner" verify build/smoke/instrument/assets/next.apk
+          cp build/smoke/{previous,current,wrong-signer}.apk build/smoke/instrument/assets/
+          "$tools/aapt2" link -I "$platform" --manifest tests/android/AndroidManifest.xml -A build/smoke/instrument/assets -o build/smoke/instrument/base.apk
+          javac --release 8 -encoding UTF-8 -cp "$platform" -d build/smoke/instrument/classes tests/android/VerifierInstrumentation.java
+          jar cf build/smoke/instrument/classes.jar -C build/smoke/instrument/classes .
+          "$tools/d8" --min-api 30 --lib "$platform" --output build/smoke/instrument/dex build/smoke/instrument/classes.jar
+          jar uf build/smoke/instrument/base.apk -C build/smoke/instrument/dex classes.dex
+          "$tools/zipalign" -f 4 build/smoke/instrument/base.apk build/smoke/instrument/aligned.apk
+          "$tools/apksigner" sign --ks build/smoke/test.p12 --ks-pass pass:test-only-android --out build/smoke/instrument.apk build/smoke/instrument/aligned.apk
+          "$tools/apksigner" verify build/smoke/instrument.apk
+      - name: Check disposable APK signing identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer="${ANDROID_HOME:?}/build-tools/35.0.0/apksigner"
+          fingerprint() {
+            "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+          }
+          prior=$(fingerprint build/smoke/previous.apk)
+          current=$(fingerprint build/smoke/current.apk)
+          wrong=$(fingerprint build/smoke/wrong-signer.apk)
+          test -n "$prior"
+          test -n "$wrong"
+          test "$prior" = "$current"
+          test "$prior" != "$wrong"
+      - name: Prepare emulator and system image with bounded retries
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          install_with_retry() {
+            local package="$1"
+            for attempt in 1 2 3; do
+              if "$manager" "$package"; then return 0; fi
+              echo "SDK package download failed: $package (attempt $attempt/3)"
+              if [[ "$attempt" != 3 ]]; then sleep 5; fi
+            done
+            return 1
+          }
+          if [[ ! -x "$sdk/platform-tools/adb" ]]; then install_with_retry platform-tools; fi
+          if [[ ! -x "$sdk/emulator/emulator" ]] || ! "$sdk/emulator/emulator" -version; then
+            install_with_retry emulator
+          fi
+          if [[ ! -f "$sdk/system-images/android-35/google_apis/x86_64/system.img" ]]; then
+            install_with_retry 'system-images;android-35;google_apis;x86_64'
+          fi
+          test -x "$sdk/emulator/emulator"
+          test -f "$sdk/system-images/android-35/google_apis/x86_64/system.img"
       - name: Start clean emulator
         shell: bash
         run: |
@@ -55,31 +159,73 @@ jobs:
           if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
             sudo chown "$(id -u):$(id -g)" /dev/kvm
           fi
-          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name ac-smoke --package "system-images;android-35;google_apis;x86_64"
-          "$sdk/emulator/emulator" -avd ac-smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > build/smoke/emulator.log 2>&1 &
+          # Make avdmanager and the native emulator use the same private runner paths.
+          # Hosted SDK defaults can differ between Java and native tools.
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/ac-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_dir="$ANDROID_AVD_HOME/ac-smoke.avd"
+          printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name ac-smoke --package "system-images;android-35;google_apis;x86_64" --path "$avd_dir"
+          test -s "$avd_dir/config.ini"
+          # The definition can be written to a different default directory by older
+          # cmdline-tools. Register the actual, verified config at the explicit path.
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd_dir" > "$ANDROID_AVD_HOME/ac-smoke.ini"
+          "$sdk/emulator/emulator" -list-avds | grep -Fx ac-smoke
           adb="$sdk/platform-tools/adb"
-          timeout 240 "$adb" wait-for-device
-          for i in $(seq 1 120); do
-            if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
-              break
-            fi
-            sleep 2
+          "$adb" start-server
+          "$sdk/emulator/emulator" -accel-check
+          # swiftshader_indirect is deprecated in recent Emulator releases.
+          "$sdk/emulator/emulator" -avd ac-smoke -port 5554 -accel on -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 -cores 2 > build/smoke/emulator.log 2>&1 &
+          emu_pid=$!
+          trap 'rc=$?; if [[ $rc != 0 ]]; then echo "Emulator startup failed"; tail -100 build/smoke/emulator.log || true; "$adb" devices -l || true; fi' EXIT
+          deadline=$((SECONDS+300))
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then echo "Emulator exited before boot"; exit 1; fi
+            if [[ "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+            sleep 3
           done
-          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1
           "$adb" shell input keyevent 82
-      - name: Verify install and initial UI without Termux
+      - name: Verify previous install, upgrade and rejection of wrong signer and downgrade
         shell: bash
         run: |
           set -euo pipefail
           adb="${ANDROID_HOME:?}/platform-tools/adb"
-          "$adb" install build/smoke/test.apk
+          "$adb" install build/smoke/previous.apk
+          "$adb" install build/smoke/instrument.apk
+          "$adb" shell am instrument -w -r -e mode seed app.androidcommander.citest/.VerifierInstrumentation | tee build/smoke/seed.log
+          grep -Fq 'AC_INSTRUMENTATION_OK seed' build/smoke/seed.log
+          "$adb" shell dumpsys package app.androidcommander.local > build/smoke/package.txt
+          grep -q 'versionCode=19 ' build/smoke/package.txt
+          "$adb" shell am start -W -n app.androidcommander.local/.MainActivity
+          sleep 3
+          if "$adb" install -r build/smoke/wrong-signer.apk > build/smoke/wrong-signer.log 2>&1; then
+            echo "Unexpected acceptance of wrong signer"; exit 1
+          fi
+          grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' build/smoke/wrong-signer.log
+          "$adb" shell dumpsys package app.androidcommander.local > build/smoke/package.txt
+          grep -q 'versionCode=19 ' build/smoke/package.txt
+          "$adb" install -r build/smoke/current.apk
+          "$adb" shell dumpsys package app.androidcommander.local > build/smoke/package.txt
+          current_code=$(sed -n 's/.*android:versionCode="\([0-9][0-9]*\)".*/\1/p' AndroidManifest.xml)
+          test "$current_code" -gt 19
+          grep -q "versionCode=$current_code " build/smoke/package.txt
+          if "$adb" install -r build/smoke/previous.apk > build/smoke/downgrade.log 2>&1; then
+            echo "Unexpected acceptance of downgrade"; exit 1
+          fi
+          grep -q 'INSTALL_FAILED_VERSION_DOWNGRADE' build/smoke/downgrade.log
+          "$adb" shell am instrument -w -r -e mode verify app.androidcommander.citest/.VerifierInstrumentation | tee build/smoke/instrument.log
+          grep -Fq 'AC_INSTRUMENTATION_OK verify' build/smoke/instrument.log
           "$adb" shell am start -W -n app.androidcommander.local/.MainActivity
           sleep 3
           "$adb" shell uiautomator dump /data/local/tmp/ac-smoke.xml
           "$adb" pull /data/local/tmp/ac-smoke.xml build/smoke/ui.xml
           grep -q 'Android Commander' build/smoke/ui.xml
-          grep -q 'Termux no instalado' build/smoke/ui.xml
-          echo "Clean install UI and missing-Termux warning verified."
+          grep -q 'Falta Termux' build/smoke/ui.xml
+          grep -q 'Sin verificar' build/smoke/ui.xml
+          echo "In-place upgrade, settings retention, actual Android verifier, MediaStore receipt, wrong-signer/downgrade rejection and post-upgrade UI verified."
       - name: Stop emulator
         if: always()
-        run: '"${ANDROID_HOME}/platform-tools/adb" emu kill || true'
+        run: 'if [[ -x "${ANDROID_HOME}/platform-tools/adb" ]]; then "${ANDROID_HOME}/platform-tools/adb" emu kill || true; fi'
