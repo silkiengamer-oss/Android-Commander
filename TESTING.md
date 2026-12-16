@@ -116,3 +116,10 @@ The install-and-upgrade CI workflow exercises the actual 0.9.7 source followed b
 - Install a compatible signed build over the previous beta in an emulator with disposable keys, and on a real device with the distribution identity. Confirm preservation of settings, pairing and account data. The 0.9.8 emulator run timed out during Android boot; 0.9.9 records boot diagnostics and remains unverified until the tests execute.
 - On a real device, download a newer signed release with consent; the finalized Downloads copy must match the verified APK. Reopen Settings and verify the saved receipt; an unchanged APK can be checked without network. Delete or modify the saved file and recheck: reject and forget its receipt, without deleting user files.
 - Rotate or switch apps during a check/download/recheck; ensure no second update job starts. Test channel changes, manual download cancellation, stable-versus-beta filtering, and Android installer confirmation. No automatic installation.
+
+### 0.9.9 Android integration gate
+
+- [GitHub validation 49678314221](https://github.com/silkiengamer-oss/Android-Commander/actions/runs/49678314221) passed source tests and generated the unsigned candidate. The earlier smoke run 49678314133 failed before boot: avdmanager and the native emulator did not agree on the AVD directory.
+- The smoke workflow now uses an explicit isolated AVD configuration directory and verifies that the emulator lists the AVD before attempting boot. It targets only emulator-5554.
+- The separate CI-only instrumentation APK seeds and checks a real preference across an in-place upgrade, calls the installed app's archive verifier and version policy with same/older/newer, wrong-signer and invalid APK fixtures, and exercises Android MediaStore pending/finalized content, the receipt policy and tampered-file detection. Fixtures use disposable certificates; none are public or installable release candidates.
+- End-to-end GitHub network download and physical REDMAGIC acceptance remain separate tests. A passing build alone does not mark them complete.
