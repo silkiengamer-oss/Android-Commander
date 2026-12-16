@@ -1,0 +1,118 @@
+name: Publish approved 0.9.10-beta signed prerelease
+on:
+  push:
+    branches: [release/0.9.10-beta-delivery]
+    paths: ['.github/workflows/publish-approved-0.9.10-beta.yml']
+permissions:
+  contents: write
+concurrency:
+  group: publish-approved-0.9.10-beta
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'silkiengamer-oss/Android-Commander' && github.ref == 'refs/heads/release/0.9.10-beta-delivery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_REPO: silkiengamer-oss/Android-Commander
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_COMMIT: ef9c5f605cf9e2bd491ca0e354970653d97a95c1
+      APK_BLOB: ab3bbdc2cb19353cac4cc71df82429f03be398fe
+      APK_SHA: 8ee54dc8d31f497f4535edba99cae9285906e1464be59dc9e6adb32866800f7e
+      SIGNER_SHA: 7aa5716d4755649585909d728c491c4dc448cb55d39fea33877f018670711b67
+      TAG: v0.9.10-beta
+      APK: Android-Commander-0.9.10-beta.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validate approved source and existing release state
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
+          git diff --exit-code "$SOURCE_COMMIT" HEAD
+          git show "$SOURCE_COMMIT:AndroidManifest.xml" | grep -F 'android:versionCode="20" android:versionName="0.9.10-beta"'
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace or publish it."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing to change it."
+            exit 1
+          fi
+      - name: Verify the exact locally signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ac-release"
+          mkdir -p "$work"
+          # The approved public APK is stored as a Git data blob, not committed to source history.
+          # No private signing credentials or signing operation are present in CI.
+          gh api "repos/$GH_REPO/git/blobs/$APK_BLOB" --jq .content | base64 --decode > "$work/$APK"
+          test "$(stat -c %s "$work/$APK")" = 87447
+          printf '%s  %s\n' "$APK_SHA" "$APK" > "$work/SHA256SUMS.txt"
+          (cd "$work"; sha256sum -c SHA256SUMS.txt)
+          sdk="$ANDROID_HOME"
+          tools="$sdk/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" || ! -x "$tools/aapt2" || ! -x "$tools/zipalign" ]]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          "$tools/apksigner" verify --verbose --print-certs "$work/$APK" | tee "$work/cert.txt"
+          signer="$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' "$work/cert.txt")"
+          test "$signer" = "$SIGNER_SHA"
+          "$tools/aapt2" dump badging "$work/$APK" | tee "$work/badging.txt"
+          grep -F "package: name='app.androidcommander.local' versionCode='20' versionName='0.9.10-beta'" "$work/badging.txt"
+          "$tools/zipalign" -c 4 "$work/$APK"
+          echo "APPROVED_SIGNED_APK_VERIFIED"
+      - name: Create prerelease draft, verify uploaded assets, then publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ac-release"
+          cat > "$work/release-notes.md" <<'NOTES'
+          ## Android Commander 0.9.10-beta — experimental prerelease
+
+          **Changes**
+          - Removed the duplicate refresh action in Diagnostics while preserving another refresh action when the primary action is a recovery action.
+          - Compared with the public 0.8 beta: guided preparation, wireless ADB recovery, cancellable RDC start/stop, connection diagnostics, local device metrics, and verified GitHub updates with saved-download integrity checks.
+          - Same package and original distribution signing identity; no new Android permissions, no automatic remote session start or automatic APK installation.
+
+          **Requirements and limitations**
+          - Android 11+, official Termux installed and prepared, authorized wireless ADB and Desktop Commander account. Remote access is broad: only use it on your own or explicitly authorized devices.
+          - Prior 0.9.9 beta tested on REDMAGIC Android 16 (in-place installation, retained pairing and settings, RDC restart and ADB recovery).
+          - 0.9.10 source validation and Android emulator upgrade from 0.9.9 passed, including signing mismatch/downgrade rejection and MediaStore digest checks.
+          - The real-device online download/install flow is the purpose of this experimental prerelease and has not yet been confirmed. Clean installations, other manufacturers, and full permission/revocation coverage remain pending. This is not a stable release or an official Desktop Commander application.
+
+          **En español**
+          Beta experimental con corrección del botón duplicado en Diagnóstico. Mantiene el paquete y el certificado original y permite actualizar sin desinstalar. Necesita Termux y autorización ADB/RDC. Las actualizaciones requieren aprobación para descargar y para instalar; la prueba completa en un móvil real está pendiente.
+
+          **Integrity**
+          - Source: ef9c5f605cf9e2bd491ca0e354970653d97a95c1
+          - APK SHA-256: 8ee54dc8d31f497f4535edba99cae9285906e1464be59dc9e6adb32866800f7e
+          - Original certificate SHA-256: 7aa5716d4755649585909d728c491c4dc448cb55d39fea33877f018670711b67
+          - Signed locally on the owner's trusted PC; no distribution secrets held in GitHub Actions.
+          NOTES
+          gh release create "$TAG" "$work/$APK" "$work/SHA256SUMS.txt" \
+            --draft --prerelease --target "$SOURCE_COMMIT" \
+            --title "Android Commander 0.9.10 Beta" --notes-file "$work/release-notes.md"
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,targetCommitish,assets > "$work/draft.json"
+          jq -e --arg tag "$TAG" --arg commit "$SOURCE_COMMIT" --arg apk "$APK" \
+            '.isDraft and .isPrerelease and .tagName == $tag and .targetCommitish == $commit and ([.assets[].name]|sort) == ([$apk,"SHA256SUMS.txt"]|sort)' \
+            "$work/draft.json"
+          mkdir "$work/roundtrip"
+          gh release download "$TAG" --pattern "$APK" --pattern 'SHA256SUMS.txt' --dir "$work/roundtrip"
+          cmp "$work/$APK" "$work/roundtrip/$APK"
+          cmp "$work/SHA256SUMS.txt" "$work/roundtrip/SHA256SUMS.txt"
+          (cd "$work/roundtrip"; sha256sum -c SHA256SUMS.txt)
+          echo "DRAFT_BYTE_FOR_BYTE_ASSETS_VERIFIED"
+          gh release edit "$TAG" --draft=false --prerelease
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,url | tee "$work/published.json"
+          jq -e --arg tag "$TAG" '(.isDraft|not) and .isPrerelease and .tagName == $tag' "$work/published.json"
+          echo "APPROVED_PRERELEASE_PUBLISHED"
